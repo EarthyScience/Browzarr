@@ -23,6 +23,7 @@ import { KeyFramesHelper } from './KeyFramesHelper';
 import { BsBoxArrowUp } from 'react-icons/bs';
 import { IoMdArrowDropright } from "react-icons/io";
 import { KeyFrameMarker } from './KeyFrameMarker';
+import KeyFrameTracks from './KeyFrameTracks';
 const NON_VISUAL_KEYS = new Set<string>([
     "plotType", "selectTS", "animate", "resetAnim", "animProg", "resetCamera",
     "originalExtent", "lonResolution", "latResolution", "colorIdx",
@@ -88,7 +89,7 @@ export const KeyFrames = () => {
     }, []);
 
     const states = useMemo(() => getChangedStates(keyFrames) , [keyFrames])
-
+    console.log(states)
     {/* Information */}
     useEffect(() => {
         if (orbit) {
@@ -230,7 +231,7 @@ export const KeyFrames = () => {
             />
             {offScreen && <KeyframeOffscreen />}
 		</div>
-		
+		<KeyFrameTracks changedStates={states} frameCount={frames} keyFrameList={keyFrameList} show={true} />
     </CardContent>
     <KeyFramesHelper open={showHelper} onOpenChange={setShowHelper}/>
     </Card>
