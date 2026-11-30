@@ -10,7 +10,7 @@ import { hitBox, locateSample, readVoxel, rayVaryings } from './utils/volumeHelp
 import { Compositor, makeCompositor, VolumeMode } from './utils/compositors';
 
 // DEBUG: render the first occupied coarse brick instead of the volume (only when useBricks)
-const DEBUG_COARSE = true;
+const DEBUG_COARSE = false;
 
 export type VolumeTraversal = 'dda' | 'raymarch';
 
