@@ -4,6 +4,7 @@ import { useGlobalStore } from "@/stores/GlobalStore";
 import { useErrorStore, ZarrError } from "@/stores/ErrorStore";
 import { useCacheStore } from "@/stores/CacheStore";
 import { getDtypeSize, calculateTotalElements, calculateChunkCount, formatBytes } from "./utils";
+import { forceCold } from "@/lib/bench";
 
 export async function getFetchStore(
   storePath: string,
@@ -20,6 +21,7 @@ export async function getFetchStore(
           overrides: {
             headers: fetchOptions?.headers,
             ...(fetchOptions?.withCredentials && { credentials: 'include' }),
+            ...(forceCold && { cache: 'no-store' }),
           },
         })
       );

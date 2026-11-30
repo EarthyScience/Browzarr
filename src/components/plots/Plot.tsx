@@ -16,6 +16,7 @@ import ExportCanvas from '@/components/elements/ExportCanvas';
 import { useDataFetcher } from '@/hooks/useDataFetcher';
 import { reproject } from '@/gpu/textures/ProjectionTexture';
 import * as u from '@/gpu/tsl/utils/uniforms'
+import { instrumentRenderer, span } from '@/lib/bench'
 const TransectNotice = () =>{
   const selectTS = usePlotStore(s => s.selectTS)
   return (
@@ -237,7 +238,8 @@ const Plot = () => {
               maxSamplersPerShaderStage: Math.min(32, lim?.maxSamplersPerShaderStage ?? 16),
             },
           })
-          await renderer.init()
+          await span('renderer.init', () => renderer.init())
+          instrumentRenderer(renderer)
           useGlobalStore.getState().setLimits((renderer.backend as any).device.limits)
           const canvas = props.canvas as HTMLCanvasElement
           renderer.setPixelRatio(DPR)

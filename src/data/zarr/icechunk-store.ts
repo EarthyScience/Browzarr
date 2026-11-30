@@ -7,6 +7,7 @@ import "@/data/codecs/gribberish";
 import { useCacheStore } from "@/stores/CacheStore";
 import { useErrorStore, ZarrError } from "@/stores/ErrorStore";
 import { useGlobalStore } from "@/stores/GlobalStore";
+import { forceCold } from "@/lib/bench";
 // import { Repository, HttpStorage } from "icechunk-js";
 import {
 	IcechunkStoreOptions,
@@ -40,7 +41,7 @@ export async function getIcechunkStore(
 	const headers = options?.headers;
 	const withCredentials = options?.withCredentials;
 	const needsClient =
-		withCredentials || (headers && Object.keys(headers).length > 0);
+		withCredentials || (headers && Object.keys(headers).length > 0) || forceCold;
 
 	// Only send credentials to the repo's own host, never to virtual-chunk hosts
 	const repoOrigin = new URL(storePath).origin;
@@ -59,14 +60,17 @@ export async function getIcechunkStore(
 				...(options?.snapshot && { snapshot: options.snapshot }),
 				...(needsClient && {
 					fetchClient: {
-						fetch: (input: string, init?: RequestInit) =>
-							isRepoRequest(input)
+						fetch: (input: string, initIn?: RequestInit) => {
+							// ?bench=cold bypasses the browser HTTP cache
+							const init: RequestInit | undefined = forceCold ? { ...initIn, cache: "no-store" } : initIn;
+							return isRepoRequest(input)
 								? globalThis.fetch(input, {
 									...init,
 									headers: { ...init?.headers, ...headers },
 									...(withCredentials && { credentials: "include" }),
 								})
-								: globalThis.fetch(input, init),
+								: globalThis.fetch(input, init);
+						},
 					},
 				}),
 			});

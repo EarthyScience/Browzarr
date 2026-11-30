@@ -1,6 +1,7 @@
 import type { tasks } from './tasks';
+import { benchEnabled, measure } from '@/lib/bench';
 type T = typeof tasks;
-type Job = { task: string; data: unknown; transfer: Transferable[]; ok: (v: any) => void; fail: (e: any) => void };
+type Job = { task: string; data: unknown; transfer: Transferable[]; ok: (v: any) => void; fail: (e: any) => void; queued: number };
 
 class Pool {
   private idle: Worker[] = [];
@@ -22,7 +23,7 @@ class Pool {
 
   dispatch<K extends keyof T>(task: K, data: Parameters<T[K]>[0], transfer: Transferable[] = []) {
     return new Promise<Awaited<ReturnType<T[K]>>>((ok, fail) => {
-      this.queue.push({ task, data, transfer, ok, fail });
+      this.queue.push({ task, data, transfer, ok, fail, queued: benchEnabled ? performance.now() : 0 });
       this.next();
     });
   }
@@ -31,7 +32,10 @@ class Pool {
     this.ensureWorkers();
     while (this.idle.length && this.queue.length) {
       const w = this.idle.pop()!, job = this.queue.shift()!;
+      const posted = benchEnabled ? performance.now() : 0;
+      if (benchEnabled) measure(`worker.${job.task}.queue`, job.queued, posted);
       w.onmessage = ({ data: { out, err } }) => {
+        if (benchEnabled) measure(`worker.${job.task}.exec`, posted); // includes postMessage transfer both ways
         this.idle.push(w);
         err ? job.fail(err) : job.ok(out);
         this.next();

@@ -9,6 +9,10 @@ import MobileUIHider from "@/components/layout/MobileUIHider";
 import ThemeSwitch from "@/components/widgets/ThemeSwitch";
 import { BrowZarrPopover } from "@/components/elements/BrowZarrPopover";
 import { StoreInitializer } from "@/components/layout/StoreInitializer";
+import dynamic from "next/dynamic";
+import { benchEnabled } from "@/lib/bench";
+
+const BenchPanel = dynamic(() => import("@/components/widgets/BenchPanel"), { ssr: false });
 
 export default function ClientRoot({
 	children,
@@ -45,6 +49,7 @@ export default function ClientRoot({
 			</div>
 			<main className="min-h-screen">{children}</main>
 			<Footer />
+			{benchEnabled && <BenchPanel />}
 		</ThemeProvider>
 	);
 }

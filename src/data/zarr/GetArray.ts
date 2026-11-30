@@ -6,6 +6,7 @@ import { usePlotStore } from "@/stores/PlotStore";
 import { useZarrStore } from "@/stores/ZarrStore";
 import { getPool } from "@/workers/pool";
 import { NCFetcher, Selection, zarrFetcher } from "./dataFetchers";
+import { count, span } from "@/lib/bench";
 
 type Range = [number, number];
 
@@ -15,7 +16,7 @@ export async function GetArray(varOveride?: string) {
     const { cache } = useCacheStore.getState();
     const fetcher = useNC ? NCFetcher() : zarrFetcher();
     const targetVariable = (varOveride ?? variable) as string;
-    const { shape, chunkShape, fillValue, dtype } = await fetcher.getMetadata(targetVariable);
+    const { shape, chunkShape, fillValue, dtype } = await span('fetch.meta', () => fetcher.getMetadata(targetVariable));
     const rank = shape.length;
     const pool = getPool();
 
@@ -116,6 +117,7 @@ export async function GetArray(varOveride?: string) {
                         cached.origin.every((v: number, i: number) => v === origin[i]) &&
                         binCounts.slice(-cached.shape.length).every((n, i) => n === cached.shape[i])) {
                         cache.set(cacheName, { ...cached, sliceStart });
+                        count('chunks.lruHit');
                         chunkScalingFactors[chunkID] = cached.scaling;
                         if(Number.isFinite(cached.range.min)) minVals.push(cached.range.min)
                         if(Number.isFinite(cached.range.max)) maxVals.push(cached.range.max)
@@ -124,7 +126,10 @@ export async function GetArray(varOveride?: string) {
                     }
                     const selection = [...baseSelection];
                     dims.forEach((d, i) => { if (d >= 0) selection[d] = fetchRange[i]; });
-                    const raw = await fetcher.fetchChunk(targetVariable, selection);
+                    // HTTP + codec decode (zarrita runs on the main thread)
+                    const raw = await span('fetch.chunk', () => fetcher.fetchChunk(targetVariable, selection));
+                    count('chunks.fetched');
+                    count('chunks.decodedBytes', raw.data.byteLength);
                     jobs.push(pool.dispatch('processChunk',
                         { raw, coarsen, compress, hasZ, kernelInfo, indices, scalingFactor: undefined, fillValue },
                         [raw.data.buffer]
@@ -146,7 +151,7 @@ export async function GetArray(varOveride?: string) {
                 }
             }
         }
-        await Promise.all(jobs);
+        await span('fetch.workerWait', () => Promise.all(jobs));
     } finally {
         setProgress(undefined);
     }
@@ -155,7 +160,7 @@ export async function GetArray(varOveride?: string) {
     // Bring every chunk up to the largest scaling factor so they share one scale
     const factors = Object.values(chunkScalingFactors).map(f => f ?? 0);
     const maxScaling = factors.length > 0 ? Math.max(...factors) : 0;
-    await Promise.all(Object.entries(chunkScalingFactors)
+    await span('fetch.rescale', () => Promise.all(Object.entries(chunkScalingFactors)
         .filter(([, f]) => (f ?? 0) !== maxScaling)
         .map(async ([id, f]) => {
             const cacheName = `${cacheBase}_chunk_${id}`;
@@ -163,7 +168,7 @@ export async function GetArray(varOveride?: string) {
             const {data, compressed} = chunk
             const { array } = await pool.dispatch('rescaler', { array: data, delta: maxScaling - (f ?? 0), compressed }, [data.buffer]);
             cache.set(cacheName, { ...chunk, data: array, scaling: maxScaling });
-        }));
+        })));
     const scalingFactor = maxScaling !== 0 ? maxScaling : undefined;
     const maxVal = maxVals.reduce((a, b) => Math.max(a, b), -Infinity); 
     const minVal = minVals.reduce((a, b) => Math.min(a, b), Infinity);

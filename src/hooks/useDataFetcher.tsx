@@ -12,6 +12,7 @@ import { parseExtent } from '@/data/geo/parseExtent';
 import { createDataTexture } from '@/gpu/textures/TextureMakers';
 import { useAnalysisStore } from '@/stores/AnalysisStore';
 import { getRasterData } from '@/data/zarr/GTGetters';
+import { markShown, span, startRun } from '@/lib/bench';
 
 const yieldToPaint = () => new Promise<void>(r => requestAnimationFrame(() => setTimeout(r, 0)));
 
@@ -38,6 +39,7 @@ export const useDataFetcher = () => {
     const arrayGetter = useGT ? getRasterData : GetArray
     useEffect(() => {
         if (variable) {
+            startRun();
             // Could remove this. But I think it looks better to just wipe then have an empty texture.
             // ---- RESET STATES ---- //
             setShow(false);
@@ -65,14 +67,14 @@ export const useDataFetcher = () => {
                 const scalingFactors: number[] = [];
                 const promises: Promise<any>[] = [];
                 const valueScales: {minVal: number, maxVal:number}[] = []
-                if ( bivariate ) promises.push(arrayGetter(variable2).then(
+                if ( bivariate ) promises.push(span('fetch.array2', () => arrayGetter(variable2)).then(
                     result => {
                         scalingFactors[1] = result.scalingFactor?? 0;
                         valueScales[1] = result.valueScale
                     }
 
                 ));
-                promises.push(arrayGetter().then((result) => {
+                promises.push(span('fetch.array', () => arrayGetter()).then((result) => {
                     setDataShape(result.shape);
                     const shape = result.shape.filter((val) => val != 1);
                     const activeIndices = result.indices.filter((_, idx) => result.shape[idx] != 1);
@@ -97,7 +99,7 @@ export const useDataFetcher = () => {
                 //---- Metadata ----//
                 const units: string[] = []
                 
-                promises.push(GetAttributes(variable).then((result) => {
+                promises.push(span('fetch.attrs', () => GetAttributes(variable)).then((result) => {
                     setMetadata(result);
                     setStableMetadata(result);
                     units[0] = result.units;
@@ -107,7 +109,7 @@ export const useDataFetcher = () => {
                 }));
 
                 //---- DimInfo ----//
-                promises.push(GetDimInfo(variable).then((arrays) => {
+                promises.push(span('fetch.dims', () => GetDimInfo(variable)).then((arrays) => {
                     let { dimArrays, dimUnits, dimNames } = arrays;
                     useGlobalStore.setState({dimArrays, dimNames, dimUnits, 
                         axisDimArrays: dimArrays, axisDimNames: dimNames, axisDimUnits: dimUnits});
@@ -119,21 +121,22 @@ export const useDataFetcher = () => {
                 }))
                 Promise.all(promises).then(async () =>{
                     try{
-                        await parseExtent();
+                        await span('parseExtent', () => parseExtent());
                     } catch{}
                     setValueScales(valueScales)
                     setStatus("Building textures...");
-                    await yieldToPaint();
-                    await createDataTexture();
+                    await span('yieldToPaint', () => yieldToPaint());
+                    await span('tex.total', () => createDataTexture());
                     if (preProject) {
                         usePlotStore.setState({
                             nativeCRS: urlNativeCRS ?? usePlotStore.getState().nativeCRS,
                             destCRS: urlDestCRS,
                             preProject: false
                         });
-                        reproject();
+                        span('reproject', () => reproject());
                     }
-                    else handleIrregularGrid();
+                    else span('irregularGrid', () => handleIrregularGrid());
+                    markShown();
                     setShow(true);
                     setPlotOn(true);
                     setUnits(units)

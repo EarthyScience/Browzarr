@@ -5,6 +5,7 @@ import { useAnalysisStore } from '@/stores/AnalysisStore';
 import * as THREE from 'three';
 import * as u from '@/gpu/tsl/utils/uniforms';
 import { getPool } from '@/workers/pool';
+import { span } from '@/lib/bench';
 
 interface Array {
     data: TypedArray | TypedArrayBufferLike;
@@ -34,12 +35,12 @@ export async function handleCoarse(){
 	setStatus("Optimizing large volume...")
 	const u16 = textureData instanceof Uint16Array;
 	try {
-		const {data, shape, kernel, array, error} = await getPool().dispatch('coarseVolume', {
+		const {data, shape, kernel, array, error} = await span('coarse.worker', () => getPool().dispatch('coarseVolume', {
 			array:textureData,
 			origShape: dataShape as [number, number, number],
 			origStrides: strides as [number, number, number],
       nComp: bivariate ? 2 : 1}, [textureData.buffer]	
-		)
+		))
 		if (gen !== coarseGen) return;	// A newer load owns textureData now
 		useGlobalStore.setState({textureData:array})	// Restore the transferred buffer, even if coarsening failed
 		if (!data) throw new Error(error);
@@ -123,16 +124,16 @@ export function CreateTexture(shape: number[], data?: Uint8Array | Uint16Array, 
 export async function createDataTexture(){
   const { dataShape, bivariate, valueScales, useF16Textures, setMainTextures} = useGlobalStore.getState();
   if (bivariate){
-    storeBivariate(valueScales, useF16Textures);
+    span('tex.bivariate', () => storeBivariate(valueScales, useF16Textures));
   }
   else{
-    const dataArray = GetCurrentArray(undefined, undefined, true);
-    await StoreData(dataArray, valueScales[0], useF16Textures);
+    const dataArray = span('tex.assemble', () => GetCurrentArray(undefined, undefined, true));
+    await span('tex.normalize', () => StoreData(dataArray, valueScales[0], useF16Textures));
   }
-  const textures = CreateTexture(dataShape, undefined, useF16Textures);
-  if (textures) u.setMapTextures(textures); 
+  const textures = span('tex.create', () => CreateTexture(dataShape, undefined, useF16Textures));
+  if (textures) span('tex.setUniforms', () => u.setMapTextures(textures)); 
   setMainTextures(textures);
-  handleCoarse();
+  span('coarse', () => handleCoarse());
 }
 
 export async function ArrayToTexture(array: Array, valueScales: {maxVal: number, minVal: number}, useF16=false): Promise<THREE.Data3DTexture[] | THREE.DataTexture[]>{

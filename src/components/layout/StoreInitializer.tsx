@@ -17,17 +17,25 @@ import { getFetchStore } from "@/data/zarr/zarrita-store";
 import { getIcechunkStore } from "@/data/zarr/icechunk-store";
 import { buildIcechunkOptions, DEFAULT_ICECHUNK_OPTS } from "@/components/layout/MainPanel/IcechunkOptions";
 import type { FetchStoreOptions } from "@/types/Interfaces";
+import { benchEnabled, measure, span } from "@/lib/bench";
+
+// Bench: records which store type opened and how long it took (the race loser never resolves here)
+function timedOpen<T>(kind: string, p: Promise<T>): Promise<T> {
+    if (!benchEnabled) return p;
+    const start = performance.now();
+    return p.then(g => { measure(`store.open.${kind}`, start); return g; });
+}
 
 function openRemoteAutoDetect(url: string, fetchOptions?: FetchStoreOptions) {
     const iceOpts = { ...fetchOptions, ...buildIcechunkOptions(DEFAULT_ICECHUNK_OPTS) };
     const path = url.toLowerCase();
-    if (path.includes("icechunk")) return getIcechunkStore(url, iceOpts);
-    if (path.includes("zarr")) return getFetchStore(url, fetchOptions);
+    if (path.includes("icechunk")) return timedOpen("icechunk", getIcechunkStore(url, iceOpts));
+    if (path.includes("zarr")) return timedOpen("zarr", getFetchStore(url, fetchOptions));
 
     const ac = new AbortController();
     return Promise.any([
-        getFetchStore(url, fetchOptions, ac.signal),
-        getIcechunkStore(url, iceOpts, ac.signal),
+        timedOpen("zarr", getFetchStore(url, fetchOptions, ac.signal)),
+        timedOpen("icechunk", getIcechunkStore(url, iceOpts, ac.signal)),
     ])
         .then(group => { ac.abort(); return group; })
         .catch((e: AggregateError) => { throw e.errors[0]; });
@@ -88,9 +96,9 @@ export async function initializeStore(): Promise<boolean> {
 			// ---- Local Zarr ---- //
 			const encodedPath = encodeURIComponent(path);
 			const zarrPath = `${window.location.origin}/zarr/${encodedPath}`;
-			const newStore = GetStore(zarrPath);
+			const newStore = span("store.open", () => GetStore(zarrPath));
 			setCurrentStore(newStore);
-			return setupZarr(newStore).then(ok => { if (ok) ReFetch(); return ok; });
+			return span("store.setup", () => setupZarr(newStore)).then(ok => { if (ok) ReFetch(); return ok; });
 		}
 	} else {
 		if (!isRemoteStore(initStore)) return false; // Localzarr and LocalNetCDF create & set custom stores that bypasses this step
@@ -107,13 +115,13 @@ export async function initializeStore(): Promise<boolean> {
 			return loadGeoTiff(url, fetchOptions);
 		} else {
 			// ---- Remote Zarr ---- //
-			const newStore = icechunkOptions
+			const newStore = span("store.open", () => icechunkOptions
 				? GetStore(url, fetchOptions ?? undefined, icechunkOptions)
-				: openRemoteAutoDetect(url, fetchOptions ?? undefined);
+				: openRemoteAutoDetect(url, fetchOptions ?? undefined));
 			setCurrentStore(newStore);
 			const {remapTexture} = useGlobalStore.getState();
 			if (remapTexture) remapTexture.dispose();
-			return setupZarr(newStore);
+			return span("store.setup", () => setupZarr(newStore));
 		}
 	}
 }
