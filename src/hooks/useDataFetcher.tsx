@@ -120,13 +120,17 @@ export const useDataFetcher = () => {
                     setFlipY(shouldFlip);   
                 }))
                 Promise.all(promises).then(async () =>{
+                    perf.lap('fetch/attrs/dims done');
                     try{
                         await parseExtent();
                     } catch{}
+                    perf.lap('extent parsed');
                     setValueScales(valueScales)
                     setStatus("Building textures...");
                     await yieldToPaint();
+                    perf.lap('yield 1 done');
                     await createDataTexture();
+                    perf.lap('textures built');
                     if (preProject) {
                         usePlotStore.setState({
                             nativeCRS: urlNativeCRS ?? usePlotStore.getState().nativeCRS,
@@ -141,8 +145,10 @@ export const useDataFetcher = () => {
                     setStatus(null);
                     setUnits(units)
                     setScalingFactors(scalingFactors)
-                    setStatus("Uploading to GPU...");               
+                    perf.lap('show set');
+                    setStatus("Uploading to GPU...");
                     await yieldToPaint();
+                    perf.lap('yield 2 done (status cleared)');
                     if (!useGlobalStore.getState().coarseVolume ) setStatus(null);
                 });
             } catch (error) {

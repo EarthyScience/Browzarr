@@ -83,6 +83,30 @@ export function cacheHit(hit: boolean) {
 export function addBytes(n: number) { if (state.cur) state.cur.bytes += n; }
 export function note(s: string) { state.cur?.notes.add(s); }
 
+// Timestamped checkpoint (ms since load start) written to the run's notes
+export function lap(name: string) {
+    const cur = state.cur;
+    if (!BENCH || !cur || cur.finishing) return;
+    cur.notes.add(`@${r(now() - cur.start)}ms ${name}`);
+}
+
+// Main-thread tasks over 50ms during a load, so freezes show up next to the laps
+const recordLongTasks = (entries: PerformanceEntryList) => {
+    const cur = state.cur;
+    if (!cur) return;
+    for (const e of entries) {
+        if (e.startTime + e.duration < cur.start) continue;
+        cur.notes.add(`@${r(e.startTime - cur.start)}ms LONG TASK ${r(e.duration)}ms`);
+    }
+};
+let longTaskObserver: PerformanceObserver | null = null;
+if (BENCH && typeof PerformanceObserver !== 'undefined') {
+    try {
+        longTaskObserver = new PerformanceObserver(list => recordLongTasks(list.getEntries()));
+        longTaskObserver.observe({ type: 'longtask' });
+    } catch { longTaskObserver = null; }
+}
+
 // Work that runs after the main textures are set (coarse bricks) can finish after the
 // first frame. finishLoad waits for tracked promises so their stages land in the same run.
 export function track(p: Promise<unknown>) { if (BENCH) state.cur?.pending.push(p); }
@@ -116,6 +140,7 @@ export function finishLoad(uploadFirstFrameMs: number, t0: number) {
 	performance.mark('bz:first-frame');
 	performance.measure('bz:ttfv', 'bz:load-start', 'bz:first-frame');
 	const ttfvMs = r(now() - cur.start);
+    if (longTaskObserver) recordLongTasks(longTaskObserver.takeRecords());
 	const pending = cur.pending;
 	Promise.allSettled(pending).then(() => writeRun(cur, ttfvMs, pending.length ? r(now() - cur.start) : undefined));
 }

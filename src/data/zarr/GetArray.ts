@@ -150,7 +150,9 @@ export async function GetArray(varOveride?: string) {
                 }
             }
         }
+        perf.lap(`chunks dispatched (${jobs.length} worker jobs)`);
         await Promise.all(jobs);
+        perf.lap('chunks processed');
     } finally {
         setProgress(0);
     }
@@ -171,6 +173,7 @@ export async function GetArray(varOveride?: string) {
             perf.add('rescaleAll', ms, t0);
             cache.set(cacheName, { ...chunk, data: array, scaling: maxScaling });
         }));
+    perf.lap('chunks rescaled');
     const scalingFactor = maxScaling !== 0 ? maxScaling : undefined;
     const maxVal = maxVals.reduce((a, b) => Math.max(a, b), -Infinity); 
     const minVal = minVals.reduce((a, b) => Math.min(a, b), Infinity);

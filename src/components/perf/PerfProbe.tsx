@@ -25,6 +25,7 @@ export function instrumentRenderer(renderer: THREE.WebGPURenderer) {
 	renderer.render = ((scene: THREE.Object3D, camera: THREE.Camera) => {
 		const t0 = perf.now();
 		const first = perf.takeFirstFrame();
+        if (first) perf.lap('timed first frame starts');
 		const coarse = first ? null : perf.takeCoarseFrame();
 		const out = orig(scene, camera);
 		const t1 = perf.now();
@@ -87,7 +88,7 @@ export function PerfProbe() {
 	const gl = useThree(s => s.gl);
 
 	// Arm after the plot meshes have committed, so the timed frame actually draws the data
-	useEffect(() => { perf.armFirstFrame(); invalidate(); }, [mainTextures]);
+	useEffect(() => { perf.lap('first frame armed'); perf.armFirstFrame(); invalidate(); }, [mainTextures]);
 
 	useEffect(() => {
 		bench.startBench = (seconds, label) => {

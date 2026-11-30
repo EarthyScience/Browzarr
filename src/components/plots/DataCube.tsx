@@ -11,6 +11,7 @@ import { cmap } from '@/gpu/tsl/utils/uniforms';
 import { buildTransferLUT } from '@/gpu/tsl/utils/volumeHelpers';
 import { sampleColormap } from '@/gpu/textures/colormap';
 import { ColumnMeshes } from './TransectMeshes';
+import * as perf from '@/lib/perf';
 export const DataCube = ( ) => {
     const {shape, flipY, remapTexture, hasBricks} = useGlobalStore(useShallow(s => ({
 		shape:s.shape, flipY:s.flipY, remapTexture:s.remapTexture, hasBricks: Boolean(s.coarseVolume)
@@ -22,7 +23,7 @@ export const DataCube = ( ) => {
 		})))
 	// Brick space doesn't match data space under reprojection, so bricks are off while remapped
 	const useBricks = hasBricks && !remapTexture;
-  	const shaderMaterial = useMemo(() => createVolumeMaterial(useRayMarch ? 'raymarch' : 'dda', volumeMode, useOrtho, useBricks)
+  	const shaderMaterial = useMemo(() => { perf.lap('volume material created'); return createVolumeMaterial(useRayMarch ? 'raymarch' : 'dda', volumeMode, useOrtho, useBricks); }
 	, [useRayMarch, volumeMode, remapTexture, useOrtho, interpPixels, colorScale, useBricks]);
   	const geometry = useMemo(() => new THREE.BoxGeometry(shape.x, shape.y, shape.z), [shape]);
 	const cmapFunc = (val: number) => sampleColormap(val, cmap.value as THREE.DataTexture)
