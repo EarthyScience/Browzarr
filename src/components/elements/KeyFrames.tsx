@@ -56,6 +56,7 @@ export const SetKeyFrame = (frame: number) =>{
 export const KeyFrames = () => {
     const {animProg, setAnimProg} = usePlotStore(useShallow(s => s))
     const [showHelper, setShowHelper] = useState(false)
+    const [showTracks, setShowTracks] = useState(false)
     const {keyFrames, frames, useTime, frameRate, timeRate, orbit, currentFrame, previewKeyFrames, setCurrentFrame, setFrames} = useImageExportStore(
         useShallow(s => s))
     const timeRatio = timeRate/frameRate
@@ -209,6 +210,10 @@ export const KeyFrames = () => {
             </ButtonGroup>
             {/* <KeyFrameInfo keyframe={currentFrame} keyframesMap={keyFrames} /> */}
 		</div>
+        <div className='kf-grid'>
+        <button type='button' className='kf-group-header' onClick={() => setShowTracks(!showTracks)}>
+            {showTracks ? '▾' : '▸'} Tracks
+        </button>
         <div className="relative w-full my-2 px-2 drop-shadow-[0_0_4px_var(--notice-shadow)] rounded-lg">
             {keyFrameList?.map((frame) => (
                 <KeyFrameMarker key={frame} frame={frame} frames={frames} currentFrame={currentFrame} />
@@ -231,7 +236,8 @@ export const KeyFrames = () => {
             />
             {offScreen && <KeyframeOffscreen />}
 		</div>
-		<KeyFrameTracks changedStates={states} frameCount={frames} keyFrameList={keyFrameList} show={true} />
+        </div>
+        {showTracks && keyFrameList && <KeyFrameTracks changedStates={states} frameCount={frames} keyFrameList={keyFrameList} />}
     </CardContent>
     <KeyFramesHelper open={showHelper} onOpenChange={setShowHelper}/>
     </Card>

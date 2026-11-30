@@ -6,28 +6,28 @@ interface TrackProps{
         visual: string[],
         camera: string[]
     };
-    show: boolean;
     keyFrameList: number[];
     frameCount: number;
-    
 }
 
-const KeyFrameTracks = ({changedStates, show, keyFrameList, frameCount}: TrackProps) => {
+const KeyFrameTracks = ({changedStates, keyFrameList, frameCount}: TrackProps) => {
     const {camera, visual} = changedStates;
     return (
-    <div className='relative grid'>
-        {
-            camera.map((state,idx) => (
-                keyFrameList.map(keyframe => (
-                    <div>
-                        {/* HR with black color */}
-                        <hr className='absolute top-0 left-0 w-full h-[1px] bg-black' />
-                        <KeyFrameMarker key={`${idx}-${keyframe}`} frame={keyframe} frames={frameCount} currentFrame={-1} />
+        <div>
+            {[...camera, ...visual].map(prop => (
+                <div key={prop} className='kf-grid'>
+                    <span className='kf-track-label truncate'>{prop}</span>
+                    <div className='kf-lane'>
+                        <div className='kf-lane-line' />
+                        <div className='absolute inset-x-0 top-1/2'>
+                            {keyFrameList.map(frame => (
+                                <KeyFrameMarker key={frame} frame={frame} frames={frameCount} currentFrame={-1} />
+                            ))}
+                        </div>
                     </div>
-                ))
-            ))
-        }
-    </div>
+                </div>
+            ))}
+        </div>
     )
 }
 
