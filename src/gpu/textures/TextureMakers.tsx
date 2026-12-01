@@ -5,7 +5,7 @@ import { useAnalysisStore } from '@/stores/AnalysisStore';
 import * as THREE from 'three';
 import * as u from '@/gpu/tsl/utils/uniforms';
 import { getPool } from '@/workers/pool';
-import { span } from '@/lib/bench';
+import { span, noBricks } from '@/lib/bench';
 
 interface Array {
     data: TypedArray | TypedArrayBufferLike;
@@ -27,7 +27,8 @@ export async function handleCoarse(){
 	// Bricks are only used by the volume renderer, so skip 2D and effectively-flat (a dimension of 1) data
 	const isVolume = dataShape.length === 3 && !dataShape.includes(1);
 	const shouldReduce = isVolume && dataShape.some(num => num >= 256);
-	if (!shouldReduce || !textureData){
+  console.log(noBricks)
+	if (noBricks || !shouldReduce || !textureData){
 		swapCoarse(undefined);
 		setStatus(null);	
 		return;

@@ -8,6 +8,7 @@ import { useGlobalStore } from '@/stores/GlobalStore';
 const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
 export const benchEnabled = params?.has('bench') ?? false;
 export const forceCold = benchEnabled && params?.get('bench') === 'cold';
+export const noBricks = params?.has('noBricks') ?? false;	// ?noBricks skips coarse volume generation
 
 const PREFIX = 'bench:';
 const RUN_TIMEOUT_MS = 120_000;
