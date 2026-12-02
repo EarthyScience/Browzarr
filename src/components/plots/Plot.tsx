@@ -197,20 +197,20 @@ const Plot = () => {
     prevUniqueRep.current = thisUnique;
   },[plotType])
 
-  useEffect(()=>{
-    const loader = new THREE.TextureLoader()
-    async function SetTextures(){
-      const maskTexture = await loader.loadAsync('./land_mask.webp');
-      const borderTexture = await loader.loadAsync('./border_distance_sdf.png');
-      borderTexture.magFilter = THREE.LinearFilter;
-      borderTexture.minFilter = THREE.LinearFilter;
-      u.borderTexture.value = borderTexture;
-      u.maskTexture.value = maskTexture;
-      u.borderTexture.value.needsUpdate = true;
-      u.maskTexture.value.needsUpdate = true;
-    }
-    SetTextures()
-  },[])
+  // useEffect(()=>{
+  //   const loader = new THREE.TextureLoader()
+  //   async function SetTextures(){
+  //     const maskTexture = await loader.loadAsync('./land_mask.webp');
+  //     const borderTexture = await loader.loadAsync('./border_distance_sdf.png');
+  //     borderTexture.magFilter = THREE.LinearFilter;
+  //     borderTexture.minFilter = THREE.LinearFilter;
+  //     u.borderTexture.value = borderTexture;
+  //     u.maskTexture.value = maskTexture;
+  //     u.borderTexture.value.needsUpdate = true;
+  //     u.maskTexture.value.needsUpdate = true;
+  //   }
+  //   SetTextures()
+  // },[])
   const Nav = useMemo(()=>Navbar,[])
   return (
     <div id='main-canvas-div' className='main-canvas'
