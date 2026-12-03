@@ -1,4 +1,4 @@
-import React, {useRef, useState} from 'react'
+import React, {useEffect, useRef, useState} from 'react'
 import { Button, Input } from '@/components/ui'
 import { glslValidator } from '@/lib/glslValidator'
 import { QuickTip } from '../widgets/QuickTip'
@@ -10,6 +10,7 @@ import { useGlobalStore } from '@/stores/GlobalStore'
 import { compileShaderExpression } from '@/lib/shaderToJs'
 import { Loader2 } from 'lucide-react'
 import { toggleTextureBitDepth } from '@/gpu/textures'
+import { detectGpuBackend } from './WebGPUPlacard'
 const sharedFunctions = [
 	'abs(x)', 'sign(x)', 'sqrt(x)',
 	'min(x, y)', 'max(x, y)', 'clamp(x, a, b)',
@@ -25,7 +26,6 @@ const glslFunctions = [
 const wgslFunctions = [
 	'atan2(y, x)', 'inverseSqrt(x)', 'saturate(x)', 'f32(x)', 'i32(x)', 'u32(x)',
 ]
-const helperFunctions = [...sharedFunctions, ...glslFunctions, ...wgslFunctions]
 
 const ColorAdjuster = () => {
     const customShader = useRef('');
@@ -35,6 +35,7 @@ const ColorAdjuster = () => {
 	const colorScale = usePlotStore(s => s.colorScale)
 	const useF16Textures = useGlobalStore(s => s.useF16Textures)
 	const [showLoader, setShowLoader] = useState(false)
+	const [isWGSL,setIsWGSL] = useState(true)
 	const handleShader = () =>{
 		const shader = customShader.current
 		const {ok, log} = glslValidator(shader)
@@ -53,6 +54,11 @@ const ColorAdjuster = () => {
 		usePlotStore.setState({colorScale:glslString})
 		useGlobalStore.setState({transferFunc: compileShaderExpression(glslString)})
 	}
+	useEffect(()=>{
+		detectGpuBackend().then(e=>setIsWGSL(e == 'webgpu'))
+	},[])
+	const theseHelpers = isWGSL ? wgslFunctions : glslFunctions;
+	const helperFunctions = [...sharedFunctions, ...theseHelpers]
 	return (
 		<div className='grid gap-2'>
 			{colorScale 
