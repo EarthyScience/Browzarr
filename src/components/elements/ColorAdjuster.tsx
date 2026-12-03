@@ -11,11 +11,21 @@ import { compileShaderExpression } from '@/lib/shaderToJs'
 import { Loader2 } from 'lucide-react'
 import { toggleTextureBitDepth } from '@/gpu/textures'
 const sharedFunctions = [
-	'abs(x)', 'sqrt(x)', 'min(x, y)', 'max(x, y)', 
-	'log(x)', 'log2(x)',  'exp(x)', 'exp2(x)', 
-	'pow(x, y)', 'floor(x)', 'ceil(x)', 'fract(x)',
-	'round(x)', 'clamp(x, a, b)'
+	'abs(x)', 'sign(x)', 'sqrt(x)',
+	'min(x, y)', 'max(x, y)', 'clamp(x, a, b)',
+	'log(x)', 'log2(x)',  'exp(x)', 'exp2(x)', 'pow(x, y)',
+	'floor(x)', 'ceil(x)', 'fract(x)', 'round(x)', 'trunc(x)',
+	'mix(a, b, t)', 'step(edge, x)', 'smoothstep(a, b, x)',
+	'sin(x)', 'cos(x)', 'tan(x)', 'asin(x)', 'acos(x)', 'atan(x)',
+	'sinh(x)', 'cosh(x)', 'tanh(x)', 'radians(x)', 'degrees(x)',
 ]
+const glslFunctions = [
+	'mod(x, y)', 'atan(y, x)', 'inversesqrt(x)', 'float(x)', 'int(x)',
+]
+const wgslFunctions = [
+	'atan2(y, x)', 'inverseSqrt(x)', 'saturate(x)', 'f32(x)', 'i32(x)', 'u32(x)',
+]
+const helperFunctions = [...sharedFunctions, ...glslFunctions, ...wgslFunctions]
 
 const ColorAdjuster = () => {
     const customShader = useRef('');
@@ -69,7 +79,7 @@ const ColorAdjuster = () => {
 					<PopoverContent>
 						<p>Along with general arithmetic operations. The following globals can also be used:</p>
 						<ul className='grid grid-cols-2 !list-none bg-[var(--background-modal)] rounded-lg border-solid border-2'>
-							{sharedFunctions.map((fn)=> (
+							{helperFunctions.map((fn)=> (
 								<li key={fn} className='font-mono '>{fn}</li>
 							))}
 						</ul>
