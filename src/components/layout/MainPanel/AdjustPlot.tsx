@@ -279,9 +279,7 @@ const SphereOptions = () => {
                 value={displacement}
                 onChange={setDisplacement}
             />
-            <Hider show={displaceFaces}>
-                <SwitchField id='offset-switch' label='Offset negatives' checked={offsetNegatives} onChange={setOffsetNegatives} />
-            </Hider>
+            <SwitchField id='offset-switch' label='Offset negatives' checked={offsetNegatives} onChange={setOffsetNegatives} />
             <Hider show={!displaceFaces}>
                 <SliderField
                     label='Displacement resolution'
