@@ -1,4 +1,5 @@
 import {
+    clamp,
     float, Fn, fract, If, instanceIndex, int,
     ivec3, min, select, uint,
     userData, varying, vec2, vec3, vec4
@@ -49,7 +50,9 @@ export function createPointMaterial(bivariate: boolean){
 	// Vertex stage only: instanceIndex doesn't exist in the fragment, so anything colorNode needs goes through a varying
 	const isNaN = select(u.bivariate, h.isNanVal(texel.r).or(h.isNanVal(texel.g)), h.isNanVal(rawValue)).toVar();
 	const biValues = varying(texel.rg)
-    const spriteValue = varying(h.rescaler(rawValue))
+    const rescaled = h.rescaler(rawValue);
+    const cullValues = varying(clamp(rescaled.mul(u.cScale).add(u.cOffset), 0.0, 0.995))
+    const spriteValue = varying(rescaled)
     const spriteCoord = texCoord.mul(2).sub(1) // [-1, 1] to match raw x/y/zRange
     const pointColor = Fn(()=>{
         const color = vec3(0);
@@ -78,8 +81,8 @@ export function createPointMaterial(bivariate: boolean){
                 .or(p.z.negate().lessThan(u.flatBounds.w.negate()))
                 .or(p.y.lessThan(u.vertBounds.x))
                 .or(p.y.greaterThan(u.vertBounds.y))
-                .or(spriteValue.greaterThan(u.threshold.y))
-                .or(spriteValue.lessThan(u.threshold.x))
+                .or(cullValues.greaterThan(u.threshold.y))
+                .or(cullValues.lessThan(u.threshold.x))
                 .or(isNaN)
                 .or(h.maskOut(thisUV))
         If(outOfBounds, ()=>{
