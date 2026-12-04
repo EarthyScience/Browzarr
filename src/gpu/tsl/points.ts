@@ -22,8 +22,10 @@ export function createPointMaterial(bivariate: boolean){
 		int(globalIndex.div(width).mod(height)),
 		int(globalIndex.div(height.mul(width)))
 	).toVar()
+    const thisUV = vec2().toVar();
 	const texCoord = Fn(() => {
 		const norm = vec3(voxel).div(vec3(width.sub(1), height.sub(1), depth.sub(1))).toVar()
+        thisUV.assign(norm.xy);
 		const xy = h.reprojectUV(norm.xy)
 		return vec3(xy, fract(norm.z.sub(u.animateProg)));
 	})()
@@ -79,6 +81,7 @@ export function createPointMaterial(bivariate: boolean){
                 .or(spriteValue.greaterThan(u.threshold.y))
                 .or(spriteValue.lessThan(u.threshold.x))
                 .or(isNaN)
+                .or(h.maskOut(thisUV))
         If(outOfBounds, ()=>{
             pointScale.assign(0)
         })
