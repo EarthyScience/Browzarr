@@ -91,13 +91,12 @@ const AnalysisOptions = () => {
 	useEffect(()=>{ // Changing stores makes it so you can't use two variable operations.
 		setIncompatible(initStore != previousStore.current)
 	},[initStore])
-
+	
 	useEffect(()=>{ // When data is downloaded (indicated by changes in refetch) The newly plotted and any future variables are compatible until initStore changes. 
 		setIncompatible(false);
 		previousStore.current = initStore
 		setAnalysisStore(initStore)
 	},[reFetch])
-
 	useEffect(()=>{
 		setKernelDepth(isFlat ? 1 : 3)
 	},[isFlat])
@@ -332,7 +331,10 @@ const AnalysisOptions = () => {
                 variant='pink'
                 onClick={() => {
                   setAxis((operation == 'CUMSUM3D') ? newToOrig(newDim, analysisDim) : newDim)
-                  setAnalysisDim(analysisDim?? ['CUMSUM3D', 'Convolution'].includes(operation as string) ? null : newDim)
+                  setAnalysisDim(analysisDim?? 
+					(['CUMSUM3D', 'Convolution'].includes(operation as string)
+						? null 
+						: newDim))
                   setTimeSeries({});
 				  setAnalysisInfo({
 					operation,
