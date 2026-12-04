@@ -31,7 +31,7 @@ const Colorbar = ({metadata} : { metadata: Record<string, any>}) => {
     // --- Tick State --- //
     const [tickCount, setTickCount] = useState<number>(5)
     // --- Title States --- //
-    const colorString = colorScale ? `(${colorScale?.slice(0,-1)})` : ''
+    const colorString = colorScale ? `(${colorScale})` : ''
     const analysisString = useMemo(()=>{
         if (analysisMode){
             const twoVar = Boolean(analysisVar2);
