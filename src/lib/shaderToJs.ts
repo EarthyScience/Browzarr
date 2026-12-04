@@ -33,8 +33,8 @@ const shaderBuiltins = {
 
 // Expression only, matching makeColorScale in commonHelpers.ts which emits `return ${expr};`
 const toJs = (src: string) => src
-	.trim().replace(/;+$/, '')                              // trailing semicolons
-	.replace(/(\d)[fu]\b/g, '$1')                           // numeric suffixes (1.0f, 2u)
+	.trim().replace(/;+$/, '')                             
+	.replace(/(\d)[fu]\b/g, '$1')
 
 	
 export function transformedRange(f: (x: number) => number, min: number, max: number, samples = 128) {

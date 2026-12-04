@@ -1,6 +1,7 @@
 import React, {useEffect, useRef, useState} from 'react'
 import { Button, Input } from '@/components/ui'
 import { glslValidator } from '@/lib/glslValidator'
+import { wgslValidator } from '@/lib/wgslValidator'
 import { QuickTip } from '../widgets/QuickTip'
 import { useErrorStore } from '@/stores/ErrorStore'
 import { useShallow } from 'zustand/shallow'
@@ -36,19 +37,20 @@ const ColorAdjuster = () => {
 	const useF16Textures = useGlobalStore(s => s.useF16Textures)
 	const [showLoader, setShowLoader] = useState(false)
 	const [isWGSL,setIsWGSL] = useState(true)
-	const handleShader = () =>{
+	const handleShader = async () =>{
 		const shader = customShader.current
-		const {ok, log} = glslValidator(shader)
-		if (!ok){
-			setError('glsl')
-			if (!log) return;
-			const thirdIdx = log.indexOf(":", log.indexOf(":", log.indexOf(":") + 1) + 1) // The error starts with the code location in the boilerplate. This starts after that 
-			setCustomError(log.slice(thirdIdx+1, log.length-2))
-			return
-		} 
 		if (shader.length == 0){
 			usePlotStore.setState({colorScale:undefined});
 			return;
+		}
+		const {ok, log} = isWGSL ? await wgslValidator(shader) : glslValidator(shader)
+		if (!ok){
+			setError('glsl')
+			if (!log) return;
+			if (isWGSL) { setCustomError(log); return }
+			const thirdIdx = log.indexOf(":", log.indexOf(":", log.indexOf(":") + 1) + 1) // The error starts with the code location in the boilerplate. This starts after that
+			setCustomError(log.slice(thirdIdx+1, log.length-2))
+			return
 		}
 		const glslString = `${shader}`
 		usePlotStore.setState({colorScale:glslString})
@@ -62,7 +64,10 @@ const ColorAdjuster = () => {
 	return (
 		<div className='grid gap-2'>
 			{colorScale 
-			? <p>Current operation: {colorScale}</p>
+			? <div className='flex items-center gap-2'>
+				<p className='mb-0!'>Current operation: {colorScale}</p>
+				<Button size='sm' variant='outline' onClick={()=>usePlotStore.setState({colorScale:undefined})}>Reset</Button>
+			</div>
 			: <p>Apply an operation to the current plot</p>
 			}
 			<Input type='string' placeholder='e.g; abs(x)'
