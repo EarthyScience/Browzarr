@@ -23,7 +23,7 @@ export const DataCube = ( ) => {
 	// Brick space doesn't match data space under reprojection, so bricks are off while remapped
 	const useBricks = hasBricks && !remapTexture;
   	const shaderMaterial = useMemo(() => createVolumeMaterial(useRayMarch ? 'raymarch' : 'dda', volumeMode, useOrtho, useBricks)
-	, [useRayMarch, volumeMode, remapTexture, useOrtho, interpPixels, colorScale, useBricks]);
+	, [useRayMarch, volumeMode, remapTexture, useOrtho, interpPixels, colorScale, useBricks, u.map]); // u.map is replaced only when texture kind/count changes
   	const geometry = useMemo(() => new THREE.BoxGeometry(shape.x, shape.y, shape.z), [shape]);
 	const cmapFunc = (val: number) => sampleColormap(val, cmap.value as THREE.DataTexture)
 	// --- GENERATE LUT --- //

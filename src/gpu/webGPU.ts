@@ -46,7 +46,7 @@ const multiVariate = {
 
 let devicePromise: Promise<{device: GPUDevice | undefined, hasF16: boolean}> | null = null;
 
-const InitializeDevice = () => {
+export const InitializeDevice = () => {
     if (!devicePromise) devicePromise = CreateDevice();
     return devicePromise;
 }

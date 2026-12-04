@@ -3,7 +3,7 @@ import { parseLoc } from '@/lib/helpers'
 import {WebGPURenderer} from 'three/webgpu'
 import { FixedTicks, ThickLine } from '@/components/plots'
 import {  useEffect, useRef, useState } from 'react'
-import { ResizeBar, YScaler, XScaler, ShowLinePlot } from '@/components/ui'
+import { ResizeBar, YScaler, XScaler, ShowLinePlot, useCSSVariable } from '@/components/ui'
 import './LinePlot.css'
 import { useGlobalStore } from '@/stores/GlobalStore'
 import { useShallow } from 'zustand/shallow'
@@ -234,7 +234,7 @@ export function PlotArea() {
   useEffect(() => {
     document.documentElement.style.setProperty('--plot-height', `${height}px`);
   }, [height]);
-
+  const tickColor = useCSSVariable('--text-plot')
   return (
     <>
     {<ShowLinePlot onClick={()=>{setOpen(true)}}/>}
@@ -273,8 +273,8 @@ export function PlotArea() {
             return renderer
           }}
         >
-          <ThickLine height={height} yScale={yScale} pointSetters={pointSetters} xScale={xScale}/>
-          <FixedTicks height={height} yScale={yScale} xScale={xScale}/>
+          <ThickLine height={height} yScale={yScale} pointSetters={pointSetters} xScale={xScale} />
+          <FixedTicks height={height} yScale={yScale} xScale={xScale} colorTicks={tickColor}/>
         </Canvas>
         <PointCoords open={open} height={height}/>
       </div>
