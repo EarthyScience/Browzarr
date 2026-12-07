@@ -1,19 +1,51 @@
-import React from 'react'
+import React, { useCallback, useRef, useState } from 'react'
 import {ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger} from "@/components/ui/context-menu";
 import {TbKeyframeFilled} from "react-icons/tb";
 import { useImageExportStore } from '@/stores/ImageExportStore';
 import { SetKeyFrame } from './KeyFrames';
-export const KeyFrameMarker = ({ frame, frames, currentFrame }: { frame: number; frames: number; currentFrame: number }) => {
+
+const INSET = 16;
+interface MarkerProps {
+    frame: number;
+    frames: number;
+    keyProp?: string;
+}
+
+interface KeyFrameMarkerProps extends MarkerProps{
+    currentFrame: number;
+}
+
+
+
+
+export const pointerToFrame = (clientX: number, rect: Pick<DOMRect, 'left' | 'width'>, frames: number): number => {
+    const t = (clientX - rect.left - INSET) / Math.max(rect.width - INSET * 2, 1)
+    return Math.round(1 + Math.min(Math.max(t, 0), 1) * (frames - 1))
+}
+
+export const KeyFrameMarker = ({ frame, frames, currentFrame }: KeyFrameMarkerProps) => {
     const setCurrentFrame = useImageExportStore(state => state.setCurrentFrame);
     const removeKeyFrame = useImageExportStore(state => state.removeKeyFrame);
     const addKeyFrame = useImageExportStore(state => state.addKeyFrame);
-    const moveToCurrentFrame = () => {
+    const moveToFrame = (newFrame: number): void => {
         const state = useImageExportStore.getState().keyFrames?.get(frame);
-        if (!state || frame === currentFrame) return;
+        if (!state || frame === newFrame) return;
         removeKeyFrame(frame);
-        addKeyFrame(currentFrame, state); // Overwrites any keyframe already at currentFrame
+        addKeyFrame(newFrame, state); // Overwrites any keyframe already at currentFrame
     };
-    const percent = ((frame - 1 )/(frames - 1)) * 100; 
+    const [percent, setPercent] = useState(((frame - 1 )/(frames - 1)) * 100)
+    const lastFrame = useRef(frame)
+    const frameFromMove = useCallback((e: React.PointerEvent<SVGSVGElement>)=>{
+        if (!e.currentTarget.hasPointerCapture(e.pointerId)) return 
+        const track = (e.currentTarget as Element).closest('[kf-main-track]')
+        if (!track) return
+        const frame = pointerToFrame(e.clientX, track.getBoundingClientRect(), frames)
+        if (frame == lastFrame.current) return;
+        const newPercent = ((frame - 1 )/(frames - 1)) * 100
+        setPercent(newPercent)
+        lastFrame.current = frame;
+    },[frames])
+
     const selected = frame === currentFrame;
     const thumbRadius = (8 + 8) //Thumbradius plus padding
     return (
@@ -34,6 +66,20 @@ export const KeyFrameMarker = ({ frame, frames, currentFrame }: { frame: number;
                     color='orangered'
                     size={18}
                     onClick={()=>setCurrentFrame(frame)}
+                    onPointerDown={(e)=> {
+                        if (e.button !== 0) return // Leave right-click to the context menu
+                        e.currentTarget.setPointerCapture(e.pointerId)
+                    }}
+                    onPointerUp={(e)=> {
+                        e.currentTarget.releasePointerCapture(e.pointerId);
+                        moveToFrame(lastFrame.current);
+                    }}
+                    onPointerCancel={(e)=>{ 
+                        e.currentTarget.releasePointerCapture(e.pointerId);
+                        lastFrame.current = frame;
+                        setPercent(((frame - 1 )/(frames - 1)) * 100);
+                    }}
+                    onPointerMove={frameFromMove}
                 />
             </ContextMenuTrigger>
             <ContextMenuContent>
@@ -42,7 +88,7 @@ export const KeyFrameMarker = ({ frame, frames, currentFrame }: { frame: number;
                 </ContextMenuItem>
                 <ContextMenuItem
                     disabled={selected}
-                    onClick={moveToCurrentFrame}
+                    onClick={()=>moveToFrame(currentFrame)}
                 >
                     Move to current frame ({currentFrame})
                 </ContextMenuItem>
@@ -55,7 +101,7 @@ export const KeyFrameMarker = ({ frame, frames, currentFrame }: { frame: number;
     )
 }
 
-export const SubKeyframeMarker = ({ frame, frames }: { frame: number; frames: number }) => {
+export const SubKeyframeMarker = ({ frame, frames, keyProp }: MarkerProps) => {
     const percent = ((frame - 1 )/(frames - 1)) * 100; 
     const thumbRadius = (8 + 8) //Thumbradius plus padding
     
@@ -76,7 +122,6 @@ export const SubKeyframeMarker = ({ frame, frames }: { frame: number; frames: nu
                     }}
                     color='orangered'
                     size={18}
-                    onClick={()=>setCurrentFrame(frame)}
                 />
             </ContextMenuTrigger>
             <ContextMenuContent>

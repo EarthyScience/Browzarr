@@ -219,7 +219,7 @@ export const KeyFrames = () => {
         <button type='button' className='kf-group-header' onClick={() => setShowTracks(!showTracks)}>
             {showTracks ? '▾' : '▸'} Tracks
         </button>
-        <div className="relative w-full my-2 px-2 drop-shadow-[0_0_4px_var(--notice-shadow)] rounded-lg">
+        <div kf-main-track="" className="kf-main-track relative w-full my-2 px-2 drop-shadow-[0_0_4px_var(--notice-shadow)] rounded-lg">
             {keyFrameList?.map((frame) => (
                 <KeyFrameMarker key={frame} frame={frame} frames={frames} currentFrame={currentFrame} />
             ))}
