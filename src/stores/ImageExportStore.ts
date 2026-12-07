@@ -34,6 +34,7 @@ type ImageExportState = {
   currentFrame: number;
   previewExtent: boolean;
   exportOnLoad: boolean;
+  changedStates: { visual: string[], camera: string[] };
 
   ExportImg: () => void;
   EnableExport: () => void;
@@ -72,6 +73,7 @@ type ImageExportState = {
   setCameraRef: (ref: React.RefObject<THREE.Camera | null>) => void
   setCurrentFrame: (currentFrame: number) => void;
   setPreviewExtent: (previewExtent: boolean) => void;
+  setChangedStates: (changedStates: { visual: string[], camera: string[], }) => void;
 }
 
 export const useImageExportStore = create<ImageExportState>((set, get) => ({
@@ -83,7 +85,7 @@ export const useImageExportStore = create<ImageExportState>((set, get) => ({
   cbarLoc: "bottom",
   cbarNum: 5,
   useCustomRes: false,
-  customRes: [1920, 1080],
+  customRes: [1920, 1080] as [number, number],
   includeAxis: true,
   hideAxisControls: false,
   hideAxis: false,
@@ -107,6 +109,7 @@ export const useImageExportStore = create<ImageExportState>((set, get) => ({
   cameraRef: null,
   previewExtent: false,
   exportOnLoad: false,
+  changedStates:{ visual: [], camera: [], },
   
   setCameraRef: (ref) => set({ cameraRef: ref }),
 
@@ -155,5 +158,6 @@ export const useImageExportStore = create<ImageExportState>((set, get) => ({
   setPreview: (preview) => set({ preview }), // Setter for export preview
   PreviewKeyFrames: () => set({ previewKeyFrames: !get().previewKeyFrames }), // Changes state to preview keyframes in main view
   setCurrentFrame: (currentFrame) => set({ currentFrame}),
-  setPreviewExtent: (previewExtent) => set({ previewExtent })
+  setPreviewExtent: (previewExtent) => set({ previewExtent }),
+  setChangedStates: (changedStates) => set({ changedStates })
 }));

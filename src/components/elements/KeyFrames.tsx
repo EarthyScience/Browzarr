@@ -57,7 +57,8 @@ export const KeyFrames = () => {
     const {animProg, setAnimProg} = usePlotStore(useShallow(s => s))
     const [showHelper, setShowHelper] = useState(false)
     const [showTracks, setShowTracks] = useState(false)
-    const {keyFrames, frames, useTime, frameRate, timeRate, orbit, currentFrame, previewKeyFrames, setCurrentFrame, setFrames} = useImageExportStore(
+    const {keyFrames, frames, useTime, frameRate, timeRate, orbit, currentFrame, previewKeyFrames, 
+        setCurrentFrame, setFrames, setChangedStates} = useImageExportStore(
         useShallow(s => s))
     const timeRatio = timeRate/frameRate
     const keyFrameList = keyFrames ? Array.from(keyFrames.keys()).sort((a, b) => a - b) : null;
@@ -89,8 +90,12 @@ export const KeyFrames = () => {
         return () => window.removeEventListener("resize", handleResize);
     }, []);
 
-    const states = useMemo(() => getChangedStates(keyFrames) , [keyFrames])
-    console.log(states)
+    const states = useMemo(() => {
+        const changedStates = getChangedStates(keyFrames) 
+        setChangedStates(changedStates)
+        return changedStates
+    }, [keyFrames])
+
     {/* Information */}
     useEffect(() => {
         if (orbit) {

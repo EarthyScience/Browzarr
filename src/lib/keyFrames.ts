@@ -19,6 +19,7 @@ export interface AnimationPlan {
     timeFrames: number
     loopTime: boolean
     baseAnimProg: number
+    changedStates: {visual: string[], camera: string[]}
     orbitOrigin: { radius: number, angle: number, y: number }
 }
 
@@ -47,7 +48,10 @@ export function lerpValue(source: any, target: any, alpha: number): any {
     return alpha < 1 ? source : target
 }
 
-export function interpolateKeyFrames(keyFrames: KeyFrameMap, keyFrameList: number[], frame: number) {
+export function interpolateKeyFrames(keyFrames: KeyFrameMap, 
+    keyFrameList: number[], 
+    changedStates: {visual: string[], camera: string[]}, 
+    frame: number) {
     if (keyFrameList.length === 0) return null
     const idx = Math.max(keyFrameList.findLastIndex(n => n <= frame), 0)
     const startFrame = keyFrameList[idx]
@@ -61,7 +65,7 @@ export function interpolateKeyFrames(keyFrames: KeyFrameMap, keyFrameList: numbe
     const visual: Record<string, any> = {}
     const startViz = startState?.visual ?? {}
     const endViz = endState?.visual ?? {}
-    Object.keys(startViz).forEach(key => {
+    changedStates.visual.forEach(key => {
         visual[key] = lerpValue(startViz[key], endViz[key], alpha)
     })
 
@@ -112,7 +116,7 @@ export function applyOrbit(camera: THREE.Camera, plan: AnimationPlan, frame: num
 // Snapshot all animation settings. If keyframes exist, the first keyframe defines the starting
 // time and orbit origin; otherwise the current time and camera position are used.
 export function createAnimationPlan(camera: THREE.Camera): AnimationPlan {
-    const { keyFrames, frames, orbit, orbitDeg, orbitDir, useTime, timeRate, frameRate, loopTime } = useImageExportStore.getState()
+    const { keyFrames, frames, orbit, orbitDeg, orbitDir, useTime, timeRate, frameRate, loopTime, changedStates } = useImageExportStore.getState()
     const { dataShape } = useGlobalStore.getState()
     const keyFrameList = getSortedKeyFrames(keyFrames)
     const firstState = keyFrameList.length ? keyFrames?.get(keyFrameList[0]) : undefined
@@ -130,13 +134,14 @@ export function createAnimationPlan(camera: THREE.Camera): AnimationPlan {
         timeFrames: dataShape[dataShape.length - 3],
         loopTime,
         baseAnimProg,
+        changedStates,
         orbitOrigin: getOrbitOrigin(originPos),
     }
 }
 
 export function applyAnimationFrame(plan: AnimationPlan, frame: number, camera: THREE.Camera) {
     const { setAnimProg } = usePlotStore.getState()
-    const state = plan.keyFrames ? interpolateKeyFrames(plan.keyFrames, plan.keyFrameList, frame) : null
+    const state = plan.keyFrames ? interpolateKeyFrames(plan.keyFrames, plan.keyFrameList, plan.changedStates, frame) : null
     if (state) {
         usePlotStore.setState(state.visual)
         if (!plan.useTime && state.time !== undefined) setAnimProg(state.time) // Animate Time overrides keyframed time
