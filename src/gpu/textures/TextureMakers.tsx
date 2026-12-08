@@ -136,7 +136,7 @@ export async function createDataTexture(){
   }
   else{
     const dataArray = GetCurrentArray(undefined, undefined, true);
-    await StoreData(splitForWorkers(dataArray as Float16Array), valueScales[0], useF16Textures);
+    await StoreData(splitForWorkers(dataArray as Float16Array | Float32Array), valueScales[0], useF16Textures);
   }
   const textures = CreateTexture(dataShape, undefined, useF16Textures);
   if (textures) u.setMapTextures(textures); 
@@ -278,14 +278,14 @@ function chunkArray(
   return chunks;
 }
 
-function splitForWorkers(big: Float16Array): Float16Array[] {
-	const MAX_BYTES = 2 * 1024 ** 3;
+function splitForWorkers(big: Float16Array | Float32Array): Float16Array[] | Float32Array[] {
+	const MAX_BYTES = 2**31-1;
 	const n = big.length;
 	const pieces = Math.max(1, Math.ceil(big.byteLength / MAX_BYTES));
 	const size = Math.ceil(n / pieces);
 
 	// Copy out every piece after the first before touching the original buffer.
-	const rest: Float16Array[] = [];
+  const rest: (Float16Array | Float32Array)[] = [];
 	for (let i = 1; i < pieces; i++) {
 		rest.push(big.slice(i * size, Math.min((i + 1) * size, n)));
 	}
@@ -295,5 +295,5 @@ function splitForWorkers(big: Float16Array): Float16Array[] {
 	const firstBytes = Math.min(size, n) * big.BYTES_PER_ELEMENT;
 	const first = new Float16Array((big.buffer as ArrayBuffer).transfer(firstBytes));
 
-	return [first, ...rest];
+  return [first, ...rest] as Float16Array[] | Float32Array[];
 }
