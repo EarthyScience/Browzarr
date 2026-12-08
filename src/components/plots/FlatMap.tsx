@@ -130,7 +130,7 @@ const FlatMap = () => {
           }
       }
 
-      const tempTS = GetTimeSeries({data:analysisMode ? analysisArray : GetCurrentArray(), shape:dataShape, stride:strides},{uv:newUV ?? uv,normal})
+      const tempTS = GetTimeSeries({data:analysisMode ? analysisArray : undefined, shape:dataShape, stride:strides},{uv:newUV ?? uv,normal})
       setPlotDim(0) //I think this 2 is only if there are 3-dims. Need to rework the logic
       
       const coordUV = parseUVCoords({normal:normal,uv:tsUV})

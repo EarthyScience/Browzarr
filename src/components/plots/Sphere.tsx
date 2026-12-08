@@ -5,7 +5,7 @@ import { useGlobalStore } from '@/stores/GlobalStore';
 import { usePlotStore } from '@/stores/PlotStore';
 import { useDimAxis } from '@/hooks';
 import { useCoordBounds } from '@/hooks/useCoordBounds';
-import { GetCurrentArray, GetTimeSeries, parseUVCoords } from '@/lib/helpers';
+import { GetTimeSeries, parseUVCoords } from '@/lib/helpers';
 import { useMemo, useEffect } from 'react';
 import * as THREE from 'three';
 import { useShallow } from 'zustand/shallow';
@@ -51,7 +51,7 @@ export const Sphere = () => {
         const uv = XYZtoRemap(point, latBounds, lonBounds);
         uv.y = flipY ? 1 - uv.y : uv.y;
         const normal = new THREE.Vector3(0,0,1)
-        const tempTS = GetTimeSeries({data:analysisMode ? analysisArray : GetCurrentArray(), shape:dataShape, stride:strides},{uv,normal})
+        const tempTS = GetTimeSeries({data:analysisMode ? analysisArray : undefined, shape:dataShape, stride:strides},{uv,normal})
         setPlotDim(0) //I think this 2 is only if there are 3-dims. Need to rework the logic
         const coordUV = parseUVCoords({normal:normal,uv})
         let dimCoords = coordUV.map((val,idx)=>val ? dimSlices[idx][Math.round(val*dimSlices[idx].length)] : null)

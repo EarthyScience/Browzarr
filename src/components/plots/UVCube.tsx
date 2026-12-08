@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { useMemo, useState, useEffect, useRef } from 'react';
-import { parseUVCoords, getUnitAxis, GetTimeSeries, GetCurrentArray, getCRSTimeSeries } from '@/lib/helpers';
+import { parseUVCoords, getUnitAxis, GetTimeSeries, getCRSTimeSeries } from '@/lib/helpers';
 import { sampleCRS } from '@/gpu/textures/ProjectionUtils';
 import { useAnalysisStore } from '@/stores/AnalysisStore';
 import { useGlobalStore } from '@/stores/GlobalStore';
@@ -109,9 +109,9 @@ export const UVCube = ( {scale} : {scale?:THREE.Vector3} )=>{
     const coordUV = parseUVCoords({normal:normal,uv})
     timeUV.y = flipY ? 1 - uv.y : uv.y;
     let tempTS;
-    if ( crsStrip) tempTS = getCRSTimeSeries(analysisMode ? analysisArray : GetCurrentArray(), {uv, normal}, dataShape, crsStrip)
+    if ( crsStrip) tempTS = getCRSTimeSeries(analysisMode ? analysisArray : undefined, {uv, normal}, dataShape, crsStrip)
     else tempTS = GetTimeSeries(
-      { data: analysisMode ? analysisArray : GetCurrentArray(), shape: dataShape, stride: strides },
+      { data: analysisMode ? analysisArray : undefined, shape: dataShape, stride: strides },
       { uv: newUV ?? timeUV, normal }
     )
     const plotDim = (normal.toArray()).map((val, idx) => {

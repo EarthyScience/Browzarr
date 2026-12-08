@@ -170,9 +170,42 @@ interface TimeSeriesInfo{
   normal:THREE.Vector3
 }
 interface arrayInfo{
-  data: Uint8Array<ArrayBufferLike> | Float32Array<ArrayBufferLike>,
+  data?: Uint8Array<ArrayBufferLike> | Float32Array<ArrayBufferLike> | Float16Array<ArrayBufferLike>,
   shape:number[],
   stride:number[]
+}
+
+// Without data, values are read from only the cached chunks the points fall in, instead of rebuilding the full array
+function samplePoints(points: (number[] | null)[], stride: number[], data?: ArrayLike<number>){
+	if (!data) return sampleChunks(points)
+	return points.map(point => point ? data[point.reduce((sum, value, dim) => sum + value * stride[dim], 0)] : NaN)
+}
+
+function sampleChunks(points: (number[] | null)[]){
+	const { cache } = useCacheStore.getState()
+	const { currentChunks } = useZarrStore.getState()
+	const cacheBase = getCacheBase()
+	const values = points.map(point => point ? 0 : NaN)
+	for (let z = currentChunks.z[0]; z < currentChunks.z[1]; z++) {
+		for (let y = currentChunks.y[0]; y < currentChunks.y[1]; y++) {
+			for (let x = currentChunks.x[0]; x < currentChunks.x[1]; x++) {
+				const chunk = cache.get(`${cacheBase}_chunk_z${z}_y${y}_x${x}`)
+				if (!chunk) continue
+				const ndim = chunk.shape.length
+				const sliceStart = (chunk.sliceStart || [0, 0, 0]).slice(-ndim)
+				const base = (chunk.origin || [0, 0, 0]).slice(-ndim).map((origin: number, dim: number) => Math.floor(origin - sliceStart[dim]))
+				let chunkData: ArrayLike<number> | undefined
+				points.forEach((point, pointIdx) => {
+					if (!point) return
+					const local = point.slice(-ndim).map((value, dim) => value - base[dim])
+					if (local.some((value, dim) => !(value >= 0 && value < chunk.shape[dim]))) return
+					chunkData ??= chunk.compressed ? DecompressArray(chunk.data) : chunk.data
+					values[pointIdx] = chunkData![local.reduce((sum, value, dim) => sum + value * chunk.stride[dim], 0)]
+				})
+			}
+		}
+	}
+	return values
 }
 
 export function GetTimeSeries(array : arrayInfo, TimeSeriesInfo:TimeSeriesInfo){
@@ -184,40 +217,18 @@ export function GetTimeSeries(array : arrayInfo, TimeSeriesInfo:TimeSeriesInfo){
   const slice = sliceSize.map((value, index) =>
     value === null || shape[index] === null ? null : Math.floor(value * shape[index]));
   const mapDim = slice.indexOf(null);
-  const dimStride = stride[mapDim];
-  const pz = slice[0] == null ? 0 : stride[0]*slice[0]
-  const py = slice[1] == null ? 0 : stride[1]*slice[1]
-  const px = slice[2] == null ? 0 : stride[2]*slice[2]
-  const ts = [];
-
-  for (let i = 0; i < shape[mapDim] ; i++){
-    const idx = i*dimStride+pz+py+px
-    ts.push(data[idx])
-  }
-		return ts;
+	const points = Array.from({ length: shape[mapDim] }, (_, i) => slice.map((value, dim) => dim === mapDim ? i : value as number))
+	return samplePoints(points, stride, data)
 }
 
-function globalIndex(shape: number[], indices: number[]){
-	const [_d0, d1, d2] = shape;
-	const [i, j, k] = indices;
-	return i * d1 * d2 + j * d2 + k;
-}
-
-export function getCRSTimeSeries(array: Uint8Array | Float16Array, TimeSeriesInfo:TimeSeriesInfo, shape: number[], CRSStrip: [number, number][]){
-	// This function only ever triggers along non-z normals. 
+export function getCRSTimeSeries(array: ArrayLike<number> | undefined, TimeSeriesInfo:TimeSeriesInfo, shape: number[], CRSStrip: [number, number][]){
+	// This function only ever triggers along non-z normals.
 	const {uv,normal} = TimeSeriesInfo;
-	const ts = [];
 	let iFac = (Math.abs(normal.x) > 0) ? uv.x : uv.y;
 	if (normal.x < 0 || normal.y < 0) iFac = 1-iFac;
 	const i = Math.floor(shape[0]*iFac);
-	for (const thisUV of CRSStrip){
-		if (thisUV[0] < 0) {ts.push(NaN); continue;}
-		const j = Math.floor(thisUV[1] * shape[1]);
-		const k =  Math.floor(thisUV[0] * shape[2]);
-		const gIdx = globalIndex(shape, [i, j, k]);
-		ts.push(array[gIdx]);
-	}
-	return ts;
+	const points = CRSStrip.map(thisUV => thisUV[0] < 0 ? null : [i, Math.floor(thisUV[1] * shape[1]), Math.floor(thisUV[0] * shape[2])])
+	return samplePoints(points, [shape[1] * shape[2], shape[2], 1], array)
 }
 
 function DecompressArray(compressed : Uint8Array){
@@ -227,14 +238,20 @@ function DecompressArray(compressed : Uint8Array){
 }
 
 // owned=true guarantees the returned array isn't referenced by the cache, so its buffer can be transferred to a worker
+function getCacheBase(overrideStore?: string, overrideVariable?: string){
+	const { variable, idx4D, initStore } = useGlobalStore.getState()
+	const { ndSlices } = useZarrStore.getState()
+	const store = overrideStore ? overrideStore : initStore
+	const thisVar = overrideVariable ?? variable
+	const scalarIndices = (ndSlices && ndSlices.length > 0) ? ndSlices.filter(s => typeof s === "number").join("_") : (idx4D ?? "");
+	return scalarIndices !== "" ? `${store}_${thisVar}_${scalarIndices}` : `${store}_${thisVar}`;
+}
+
 export function GetCurrentArray(overrideStore?: string, overrideVariable?: string, owned=false){
-  const { variable, is4D, idx4D, initStore, strides, dataShape }= useGlobalStore.getState()
-  const { arraySize, currentChunks, ndSlices } = useZarrStore.getState()
+  const { strides, dataShape }= useGlobalStore.getState()
+  const { arraySize, currentChunks } = useZarrStore.getState()
   const {cache} = useCacheStore.getState();
-  const store = overrideStore ? overrideStore : initStore
-  const thisVar = overrideVariable?? variable
-  const scalarIndices = (ndSlices && ndSlices.length > 0) ? ndSlices.filter(s => typeof s === "number").join("_") : (idx4D ?? "");
-  const cacheBase = scalarIndices !== "" ? `${store}_${thisVar}_${scalarIndices}` : `${store}_${thisVar}`;
+  const cacheBase = getCacheBase(overrideStore, overrideVariable)
   if (cache.has(cacheBase)){
       const chunk = cache.get(cacheBase)
       const compressed = chunk?.compressed
