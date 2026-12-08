@@ -5,6 +5,7 @@ import { useGlobalStore } from '@/stores/GlobalStore';
 import { useShallow } from 'zustand/shallow'
 import { useGraphStore } from '@/stores/GraphStore';
 import { usePlotStore } from '@/stores/PlotStore';
+import { useTheme } from 'next-themes';
 
 interface pointSetters{
   setPointID:React.Dispatch<React.SetStateAction<[string,number]>>,
@@ -24,8 +25,13 @@ function PlotPoints({ points, tsID, instanceVals, pointSetters, scalers }: { poi
   const {timeSeries} = useGlobalStore(useShallow(s => s))
   const valueRange = usePlotStore(s => s.valueRange)
   const [r, g, b] = timeSeries[tsID]['color']
+  const {resolvedTheme} = useTheme()
+  const colorScaler = resolvedTheme == "light" 
+      ? 1/300
+      : 1/200
   const geometry = useMemo(() => new THREE.SphereGeometry(pointSize), [pointSize])
-  const material = useMemo(()=> new THREE.MeshBasicMaterial({color: new THREE.Color().setRGB(r/300, g/300, b/300).convertSRGBToLinear()}),[pointColor, useCustomPointColor, timeSeries])  // It was converting to sRGB colorspace while the line shader uses linear
+  const material = useMemo(()=> new THREE.MeshBasicMaterial({color: new THREE.Color()
+      .setRGB(r*colorScaler, g*colorScaler, b*colorScaler).convertSRGBToLinear()}),[pointColor, useCustomPointColor, timeSeries, colorScaler])  // It was converting to sRGB colorspace while the line shader uses linear
 
   useEffect(() => {
     if (!ref.current) return

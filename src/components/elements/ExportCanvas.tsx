@@ -334,21 +334,11 @@ const ExportCanvas = ({show}:{show: boolean}) => {
                     top: camera.top,
                     bottom: camera.bottom
                 }}
-                const newAspect = docWidth / docHeight
-                const currentAspect = (camera.right - camera.left) / (camera.top - camera.bottom)
-                if (newAspect > currentAspect) {
-                    // Wider - expand left/right
-                    const width = (camera.top - camera.bottom) * newAspect
-                    const center = (camera.left + camera.right) / 2
-                    camera.left = center - width / 2
-                    camera.right = center + width / 2
-                } else {
-                    // Taller - expand top/bottom
-                    const height = (camera.right - camera.left) / newAspect
-                    const center = (camera.top + camera.bottom) / 2
-                    camera.top = center + height / 2
-                    camera.bottom = center - height / 2
-                }
+				const newAspect = docWidth / docHeight
+				const width = (camera.top - camera.bottom) * newAspect
+				const center = (camera.left + camera.right) / 2
+				camera.left = center - width / 2
+				camera.right = center + width / 2
             }
             
             gl.setSize(docWidth, docHeight)
@@ -480,7 +470,7 @@ const ExportCanvas = ({show}:{show: boolean}) => {
                     ffmpeg.off('progress', onProgress)
                     if (ffmpeg.loaded) await CleanupFiles()
                     setStatus(null)
-                    setProgress(0)
+                    setProgress(undefined)
                     if (useTime || keyFrameList.length) setAnimProg(animProg) // Keyframes also drive time
                     if (Object.keys(origVizState).length) usePlotStore.setState(origVizState)
                     Restore()
