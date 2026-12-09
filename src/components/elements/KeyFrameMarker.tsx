@@ -1,13 +1,16 @@
 import React, { useCallback, useRef, useState } from 'react'
-import {ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger} from "@/components/ui/context-menu";
+import {ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuLabel, ContextMenuSeparator, ContextMenuTrigger} from "@/components/ui/context-menu";
 import {TbKeyframeFilled} from "react-icons/tb";
 import { useImageExportStore } from '@/stores/ImageExportStore';
 import { SetKeyFrame } from './KeyFrames';
+import { formatKeyFrameValue, KeyFrameValueEditor, KeyFrameValue } from './KeyFrameValue';
+import { useShallow } from 'zustand/shallow';
 
 const INSET = 16;
 interface MarkerProps {
     frame: number;
     frames: number;
+    propName?: string;
     keyProp?: string;
 }
 
@@ -101,10 +104,22 @@ export const KeyFrameMarker = ({ frame, frames, currentFrame }: KeyFrameMarkerPr
     )
 }
 
-export const SubKeyframeMarker = ({ frame, frames, keyProp }: MarkerProps) => {
+export const SubKeyframeMarker = ({ frame, frames, keyProp, propName }: MarkerProps) => {
+    const {keyFrames, addKeyFrame, setCurrentFrame} = useImageExportStore(useShallow( s => ({
+        keyFrames: s.keyFrames, addKeyFrame: s.addKeyFrame, setCurrentFrame: s.setCurrentFrame
+
+    })))
     const percent = ((frame - 1 )/(frames - 1)) * 100; 
     const thumbRadius = (8 + 8) //Thumbradius plus padding
-    
+    if (!keyProp || !keyFrames ) return 
+    const [keyFrameType, attribute] = keyProp.split(':')
+    const value = keyFrames.get(frame)?.[keyFrameType]?.[attribute]
+    const updateValue = (v: KeyFrameValue) => {
+        const kf = keyFrames.get(frame)
+        if (!kf) return
+        addKeyFrame(frame, { ...kf, [keyFrameType]: { ...kf[keyFrameType], [attribute]: v } })
+    }
+
     return (
          <ContextMenu>
             <ContextMenuTrigger>
@@ -125,6 +140,14 @@ export const SubKeyframeMarker = ({ frame, frames, keyProp }: MarkerProps) => {
                 />
             </ContextMenuTrigger>
             <ContextMenuContent>
+                <ContextMenuLabel className='text-[var(--muted-foreground)]'>{propName}</ContextMenuLabel>
+                <ContextMenuLabel>Value: {formatKeyFrameValue(value)}</ContextMenuLabel>
+                {value !== undefined && (
+                    <div className="px-2 py-1">
+                        <KeyFrameValueEditor value={value} onChange={updateValue} />
+                    </div>
+                )}
+                <ContextMenuSeparator />
                 <ContextMenuItem onClick={() => SetKeyFrame(frame)}>
                     Update with current scene
                 </ContextMenuItem>

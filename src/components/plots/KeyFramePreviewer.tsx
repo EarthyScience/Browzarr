@@ -7,11 +7,10 @@ import { useShallow } from 'zustand/shallow'
 import { applyAnimationFrame, createAnimationPlan } from '@/lib/keyFrames';
 
 export const KeyFramePreviewer = () => {
-    const {keyFrames, currentFrame, previewKeyFrames, changedStates} = useImageExportStore(useShallow(s => ({
+    const {keyFrames, currentFrame, previewKeyFrames} = useImageExportStore(useShallow(s => ({
         keyFrames: s.keyFrames,
         currentFrame: s.currentFrame,
         previewKeyFrames: s.previewKeyFrames,
-        changedStates: s.changedStates
     })))
 
     const {camera} = useThree();
@@ -34,7 +33,7 @@ export const KeyFramePreviewer = () => {
         applyAnimationFrame(plan, currentFrame, camera)
         camera.updateProjectionMatrix();
         invalidate();
-    },[currentFrame])
+    },[currentFrame, keyFrames])
 
     // PREVIEW ANIMATION
     useEffect(()=>{
