@@ -13,7 +13,7 @@ import { Input } from '@/components/ui/input';
 import { IoCloseCircleSharp } from "react-icons/io5";
 import { FaPlusCircle, FaArrowAltCircleUp  } from "react-icons/fa";
 import { MdDeleteForever } from "react-icons/md";
-import { MdPreview } from "react-icons/md";
+import { FaPlay, FaPause, FaStepBackward, FaStepForward } from "react-icons/fa";
 import { TbKeyframeFilled } from "react-icons/tb";
 import { TbKeyframesFilled } from "react-icons/tb";
 import { Card, CardContent } from "@/components/ui/card";
@@ -130,6 +130,17 @@ export const KeyFrames = () => {
     }
   }, [orbit, useTime, keyFrames]);
 
+    const goToFrame = (v: number) => {
+        setCurrentFrame(v)
+        if (useTime && originalAnimProg.current){
+            const {dataShape} = useGlobalStore.getState()
+            const {loopTime} = useImageExportStore.getState()
+            setAnimProg(getTimeProgress(v, originalAnimProg.current, timeRatio, dataShape[dataShape.length-3], loopTime))
+        }
+    }
+    const prevKey = keyFrameList?.filter(k => k < currentFrame).at(-1)
+    const nextKey = keyFrameList?.find(k => k > currentFrame)
+
   return (
    <Card className='keyframes-container'>
     <QuickTip message='Close Keyframe Editor'>
@@ -177,15 +188,39 @@ export const KeyFrames = () => {
                             <MdDeleteForever className='size-6'/> { MdLg === "lg" ? 'Keyframes' : <TbKeyframesFilled/>}
                         </Button>
                 </QuickTip>
-                <QuickTip message='Preview full animation' side='top'>
-                    <Button 
+            </ButtonGroup>
+            <ButtonGroup>
+                <QuickTip message='Previous keyframe' side='top'>
+                    <Button
+                        disabled={!prevKey}
+                        className='cursor-pointer'
+                        size="sm"
+                        variant="outline"
+                        onClick={()=>{prevKey && goToFrame(prevKey)}}
+                    >
+                        <FaStepBackward />
+                    </Button>
+                </QuickTip>
+                <QuickTip message={previewKeyFrames ? 'Pause' : 'Play animation'} side='top'>
+                    <Button
                         disabled={!keyFrameList}
                         className='cursor-pointer'
                         size="sm"
                         variant="outline"
                         onClick={()=>{useImageExportStore.getState().PreviewKeyFrames()}}
                     >
-                        <MdPreview className='size-6'/> { MdLg === "lg" ? (previewKeyFrames ? 'Stop Preview' : "Preview") : ''}
+                        {previewKeyFrames ? <FaPause /> : <FaPlay />}
+                    </Button>
+                </QuickTip>
+                <QuickTip message='Next keyframe' side='top'>
+                    <Button
+                        disabled={!nextKey}
+                        className='cursor-pointer'
+                        size="sm"
+                        variant="outline"
+                        onClick={()=>{nextKey && goToFrame(nextKey)}}
+                    >
+                        <FaStepForward />
                     </Button>
                 </QuickTip>
 			</ButtonGroup>
@@ -231,12 +266,7 @@ export const KeyFrames = () => {
                 className='flex-1 my-2'
                 onValueChange={(vals: number[]) => {
                 const v = Array.isArray(vals) ? vals[0] : 0
-                setCurrentFrame(v)
-                if (useTime && originalAnimProg.current){
-                    const {dataShape} = useGlobalStore.getState()
-                    const {loopTime} = useImageExportStore.getState()
-                    setAnimProg(getTimeProgress(v, originalAnimProg.current, timeRatio, dataShape[dataShape.length-3], loopTime))
-                }
+                goToFrame(v)
                 }}
             />
             {offScreen && <KeyframeOffscreen />}
