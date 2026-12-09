@@ -5,7 +5,7 @@ import { ButtonGroup } from "@/components/ui/button-group"
 import { useImageExportStore } from '@/stores/ImageExportStore';
 import { usePlotStore } from '@/stores/PlotStore';
 import { useGlobalStore } from '@/stores/GlobalStore';
-import { getTimeProgress } from '@/lib/keyFrames';
+import { getTimeProgress, getChangedStates } from '@/lib/keyFrames';
 import { useShallow } from 'zustand/shallow'
 import { Slider } from '@/components/ui/slider'
 import '../layout/css/KeyFrames.css'
@@ -13,7 +13,7 @@ import { Input } from '@/components/ui/input';
 import { IoCloseCircleSharp } from "react-icons/io5";
 import { FaPlusCircle, FaArrowAltCircleUp  } from "react-icons/fa";
 import { MdDeleteForever } from "react-icons/md";
-import { MdPreview } from "react-icons/md";
+import { FaPlay, FaPause, FaStepBackward, FaStepForward } from "react-icons/fa";
 import { TbKeyframeFilled } from "react-icons/tb";
 import { TbKeyframesFilled } from "react-icons/tb";
 import { Card, CardContent } from "@/components/ui/card";
@@ -22,6 +22,8 @@ import { QuickTip } from '../widgets/QuickTip';
 import { KeyFramesHelper } from './KeyFramesHelper';
 import { BsBoxArrowUp } from 'react-icons/bs';
 import { IoMdArrowDropright } from "react-icons/io";
+import { KeyFrameMarker } from './KeyFrameMarker';
+import KeyFrameTracks from './KeyFrameTracks';
 const NON_VISUAL_KEYS = new Set<string>([
     "plotType", "selectTS", "animate", "resetAnim", "animProg", "resetCamera",
     "originalExtent", "lonResolution", "latResolution", "colorIdx",
@@ -30,7 +32,7 @@ const NON_VISUAL_KEYS = new Set<string>([
     "cameraPosition", "camera", "nativeCRS", "destCRS", "overRideCamera", "preProject",
 ])
 
-const SetKeyFrame = (frame: number) =>{
+export const SetKeyFrame = (frame: number) =>{
     const {addKeyFrame} = useImageExportStore.getState()
     const currentVizState = usePlotStore.getState()
     const keyState = Object.fromEntries(
@@ -52,10 +54,11 @@ const SetKeyFrame = (frame: number) =>{
 }
 
 export const KeyFrames = () => {
-
     const {animProg, setAnimProg} = usePlotStore(useShallow(s => s))
     const [showHelper, setShowHelper] = useState(false)
-    const {keyFrames, frames, useTime, frameRate, timeRate, orbit, currentFrame, previewKeyFrames, setCurrentFrame, setFrames} = useImageExportStore(
+    const [showTracks, setShowTracks] = useState(false)
+    const {keyFrames, frames, useTime, frameRate, timeRate, orbit, currentFrame, previewKeyFrames, 
+        setCurrentFrame, setFrames, setChangedStates} = useImageExportStore(
         useShallow(s => s))
     const timeRatio = timeRate/frameRate
     const keyFrameList = keyFrames ? Array.from(keyFrames.keys()).sort((a, b) => a - b) : null;
@@ -78,14 +81,20 @@ export const KeyFrames = () => {
         }
     },[])
 
-      useEffect(() => {
+    useEffect(() => {
         const handleResize = () => {
-          setMdLg(window.innerWidth < 768 ? "md" : "lg");
+            setMdLg(window.innerWidth < 768 ? "md" : "lg");
         };
         handleResize();
         window.addEventListener("resize", handleResize);
         return () => window.removeEventListener("resize", handleResize);
-      }, []);
+    }, []);
+
+    const states = useMemo(() => {
+        const changedStates = getChangedStates(keyFrames) 
+        setChangedStates(changedStates)
+        return changedStates
+    }, [keyFrames])
 
     {/* Information */}
     useEffect(() => {
@@ -120,6 +129,17 @@ export const KeyFrames = () => {
       });
     }
   }, [orbit, useTime, keyFrames]);
+
+    const goToFrame = (v: number) => {
+        setCurrentFrame(v)
+        if (useTime && originalAnimProg.current){
+            const {dataShape} = useGlobalStore.getState()
+            const {loopTime} = useImageExportStore.getState()
+            setAnimProg(getTimeProgress(v, originalAnimProg.current, timeRatio, dataShape[dataShape.length-3], loopTime))
+        }
+    }
+    const prevKey = keyFrameList?.filter(k => k < currentFrame).at(-1)
+    const nextKey = keyFrameList?.find(k => k > currentFrame)
 
   return (
    <Card className='keyframes-container'>
@@ -168,15 +188,39 @@ export const KeyFrames = () => {
                             <MdDeleteForever className='size-6'/> { MdLg === "lg" ? 'Keyframes' : <TbKeyframesFilled/>}
                         </Button>
                 </QuickTip>
-                <QuickTip message='Preview full animation' side='top'>
-                    <Button 
+            </ButtonGroup>
+            <ButtonGroup>
+                <QuickTip message='Previous keyframe' side='top'>
+                    <Button
+                        disabled={!prevKey}
+                        className='cursor-pointer'
+                        size="sm"
+                        variant="outline"
+                        onClick={()=>{prevKey && goToFrame(prevKey)}}
+                    >
+                        <FaStepBackward />
+                    </Button>
+                </QuickTip>
+                <QuickTip message={previewKeyFrames ? 'Pause' : 'Play animation'} side='top'>
+                    <Button
                         disabled={!keyFrameList}
                         className='cursor-pointer'
                         size="sm"
                         variant="outline"
                         onClick={()=>{useImageExportStore.getState().PreviewKeyFrames()}}
                     >
-                        <MdPreview className='size-6'/> { MdLg === "lg" ? (previewKeyFrames ? 'Stop Preview' : "Preview") : ''}
+                        {previewKeyFrames ? <FaPause /> : <FaPlay />}
+                    </Button>
+                </QuickTip>
+                <QuickTip message='Next keyframe' side='top'>
+                    <Button
+                        disabled={!nextKey}
+                        className='cursor-pointer'
+                        size="sm"
+                        variant="outline"
+                        onClick={()=>{nextKey && goToFrame(nextKey)}}
+                    >
+                        <FaStepForward />
                     </Button>
                 </QuickTip>
 			</ButtonGroup>
@@ -206,31 +250,14 @@ export const KeyFrames = () => {
             </ButtonGroup>
             {/* <KeyFrameInfo keyframe={currentFrame} keyframesMap={keyFrames} /> */}
 		</div>
-        <div className="relative w-full my-2 px-2 drop-shadow-[0_0_4px_var(--notice-shadow)] rounded-lg">
-            {keyFrameList?.map((frame) => {
-                const thumbRadius = 8 + 8; //Thumbradius plus padding
-                const percent = ((frame - 1 )/(frames - 1)) * 100; 
-                return (
-                <TbKeyframeFilled
-                    key={frame}
-                    style={{
-                        position: "absolute",
-                        left: `calc(${percent}% + ${thumbRadius}px - ${thumbRadius * 2 * percent / 100}px)`,
-                        top:0,
-                        transform:"translate(-50%, -50%)",
-                        zIndex: 0, 
-                        cursor:"pointer",
-                        visibility:percent <= 100 ? "visible" : "hidden"
-                    }}
-					color='orangered'
-					size={18}
-					onClick={()=>setCurrentFrame(frame)}
-					onDoubleClick={()=>{
-						useImageExportStore.getState().removeKeyFrame(frame)
-					}}
-                />
-                );
-            })}
+        <div className='kf-grid'>
+        <button type='button' className='kf-group-header' onClick={() => setShowTracks(!showTracks)}>
+            {showTracks ? '▾' : '▸'} Tracks
+        </button>
+        <div kf-main-track="" className="kf-main-track relative w-full my-2 px-2 drop-shadow-[0_0_4px_var(--notice-shadow)] rounded-lg">
+            {keyFrameList?.map((frame) => (
+                <KeyFrameMarker key={frame} frame={frame} frames={frames} currentFrame={currentFrame} />
+            ))}
             <Slider
                 value={[currentFrame]}
                 min={1}
@@ -239,17 +266,13 @@ export const KeyFrames = () => {
                 className='flex-1 my-2'
                 onValueChange={(vals: number[]) => {
                 const v = Array.isArray(vals) ? vals[0] : 0
-                setCurrentFrame(v)
-                if (useTime && originalAnimProg.current){
-                    const {dataShape} = useGlobalStore.getState()
-                    const {loopTime} = useImageExportStore.getState()
-                    setAnimProg(getTimeProgress(v, originalAnimProg.current, timeRatio, dataShape[dataShape.length-3], loopTime))
-                }
+                goToFrame(v)
                 }}
             />
             {offScreen && <KeyframeOffscreen />}
 		</div>
-		
+        </div>
+        {showTracks && keyFrameList && <KeyFrameTracks changedStates={states} frameCount={frames} keyFrameList={keyFrameList} />}
     </CardContent>
     <KeyFramesHelper open={showHelper} onOpenChange={setShowHelper}/>
     </Card>

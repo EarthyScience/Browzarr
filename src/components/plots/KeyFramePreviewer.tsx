@@ -33,7 +33,7 @@ export const KeyFramePreviewer = () => {
         applyAnimationFrame(plan, currentFrame, camera)
         camera.updateProjectionMatrix();
         invalidate();
-    },[currentFrame])
+    },[currentFrame, keyFrames])
 
     // PREVIEW ANIMATION
     useEffect(()=>{
