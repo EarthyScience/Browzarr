@@ -60,7 +60,6 @@ const Navbar = React.memo(function Navbar() {
 				)}
 			</QuickTip>
 			<div className={cn("navbar-content", isOpen ? "open" : "closed")}>
-				{/* <LogoDrawer /> */}
 				<div className="navbar-left">
 						<QuickTip message='Reset camera view'>
 							<Button
