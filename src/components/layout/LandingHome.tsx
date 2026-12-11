@@ -1,8 +1,9 @@
 'use client';
 import { LandingShapes, Plot, PlotArea } from '@/components/plots';
 import { Error as ErrorComponent, Loading, MainPanel } from '@/components/ui';
+import { useErrorStore } from '@/stores/ErrorStore';
 import { useGlobalStore } from '@/stores/GlobalStore';
-import { useEffect } from 'react';
+import { Component, ReactNode, useEffect } from 'react';
 import * as THREE from 'three';
 import { useShallow } from 'zustand/shallow';
 THREE.Cache.enabled = true;
@@ -15,6 +16,17 @@ async function sendPing() {
   } catch (error) {
     console.error("Request failed:", error);
   }
+}
+
+class PlotBoundary extends Component<{children: ReactNode}, {crashed: boolean}> {
+	state = {crashed: false}
+	static getDerivedStateFromError() { return {crashed: true} }
+	componentDidCatch(error: Error) {
+		console.error(error)
+		useErrorStore.setState({ error: 'plotCrash', customError: error.message })
+		useGlobalStore.setState({ variable: undefined })
+	}
+	render() { return this.state.crashed ? null : this.props.children }
 }
 
 export function LandingHome() {
@@ -33,7 +45,7 @@ export function LandingHome() {
     {!variable && <LandingShapes />}
     <ErrorComponent />
     <Loading />
-    {variable && <Plot />}
+    {variable && <PlotBoundary key={variable}><Plot /></PlotBoundary>}
     {Object.keys(timeSeries).length >= 1 && <PlotArea />}
     </>
   );
