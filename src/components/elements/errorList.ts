@@ -35,6 +35,10 @@ export const errorList = {
         title: "Unrecognized Projection String",
         description: "The projection string provided is not recognized. Please check the string and try again."
     },
+    plotCrash: {
+        title: "Plot Crashed",
+        description: "The plot hit an unexpected error and was closed. Select a variable to try again."
+    },
     glsl :{
         title: "Invalid Shader Code",
         description: "The given function is invalid. Check the console error message for additional information"
