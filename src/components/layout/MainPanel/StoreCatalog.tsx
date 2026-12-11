@@ -146,7 +146,6 @@ const StoreCatalog = ({
   }, []);
 
   // Load the next page when the sentinel scrolls into view.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: visibleCount controls sentinel mount/unmount; needed to re-bind observer after resets even when filtered.length is unchanged
   useEffect(() => {
     const sentinel = sentinelRef.current;
     if (!sentinel) return;

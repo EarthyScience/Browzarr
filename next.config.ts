@@ -39,7 +39,6 @@ const nextConfig = {
     
     // Explicitly set path aliases to match tsconfig.json
     (config.resolve.alias as { [key: string]: string })['@'] = path.resolve(__dirname, 'src');
-    (config.resolve.alias as { [key: string]: string })['@/components'] = path.resolve(__dirname, 'src/components');
     return config;
   },
   

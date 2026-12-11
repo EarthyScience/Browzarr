@@ -1,4 +1,3 @@
-/** biome-ignore-all lint/suspicious/noExplicitAny: <explanation> */
 
 import type { NodeSnapshot } from "icechunk-js";
 import { IcechunkStore } from "icechunk-js";

@@ -31,7 +31,6 @@ const Dataset = () => {
   useEffect(() => {
     if (typeof navigator !== 'undefined') {
       const ua = navigator.userAgent;
-      // biome-ignore lint/suspicious/noExplicitAny: <any> to access vendor property
       const vendor = (navigator as any).vendor || '';
       const isSafariDetected =
         /safari/i.test(ua) &&
