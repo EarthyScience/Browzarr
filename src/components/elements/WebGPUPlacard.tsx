@@ -1,4 +1,3 @@
-import { useGlobalStore } from '@/stores/GlobalStore'
 import React, { useState } from 'react'
 
 const LABELS: Record<string, { text: string; hint: string }> = {

@@ -1,5 +1,5 @@
 import React from 'react'
-import { KeyFrameMarker, SubKeyframeMarker } from './KeyFrameMarker';
+import { SubKeyframeMarker } from './KeyFrameMarker';
 
 interface TrackProps{
     changedStates: {

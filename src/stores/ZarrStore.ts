@@ -1,7 +1,6 @@
 import { create } from "zustand";
 import { FetchStoreOptions, IcechunkStoreOptions } from "@/types/Interfaces";
 
-const ESDC = 'https://s3.bgc-jena.mpg.de:9000/esdl-esdc-v3.0.2/esdc-16d-2.5deg-46x72x1440-3.0.2.zarr'
 
 type ZarrState = {
   zSlice: [number  , number | null],

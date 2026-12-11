@@ -1,7 +1,7 @@
 
 "use client";
 import { FaPlus, FaMinus } from "react-icons/fa";
-import React, {useRef, useEffect, useMemo, useState} from 'react'
+import React, {useEffect, useMemo, useState} from 'react'
 import { useAnalysisStore } from '@/stores/AnalysisStore';
 import { useGlobalStore } from '@/stores/GlobalStore';
 import { usePlotStore } from '@/stores/PlotStore';

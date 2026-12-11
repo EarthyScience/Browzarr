@@ -19,9 +19,6 @@ function toSegments(coords: [number, number][], toXYZ: (lon:number, lat:number)=
         const newPos = toXYZ(lon, lat)
         const newLon = newPos.x
         if (prevLon !== null && Math.abs(newLon - prevLon) > span) {
-            // const closerToOne = Math.abs(newLon - 1) < Math.abs(newLon + 1);
-            // newPos.x = closerToOne ? -1 : 1
-            // segments[segments.length - 1].push(newPos);
             segments.push([]); // jump detected -> start new line
             prevLon = newLon;
             continue;

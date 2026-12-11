@@ -1,4 +1,4 @@
-import React, {useCallback, useRef} from 'react'
+import React, {useCallback} from 'react'
 import { AxisSlider } from './';
 
 export const SliderGroup = ({ dimCount, collapsed, canShrink, updateSelectionInfo} 

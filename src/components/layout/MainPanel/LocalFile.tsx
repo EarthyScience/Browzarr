@@ -2,7 +2,7 @@
 import React, {ChangeEvent, useState} from 'react'
 import { Input } from '@/components/ui/input'
 import { useGlobalStore } from '@/stores/GlobalStore';
-import { loadNetCDF, NETCDF_EXT_REGEX } from '@/data/loaders/loadNetCDF';
+import { loadNetCDF } from '@/data/loaders/loadNetCDF';
 import {
   Alert,
   AlertDescription,
