@@ -8,6 +8,7 @@ import { copyChunkToArray } from '@/data/zarr/utils';
 import { getNCDims } from '@/data/zarr/NCGetters';
 import { GetZarrDims } from '@/data/zarr/ZarrLoaderLRU';
 import { getGTDims } from '@/data/zarr/GTGetters';
+import { useAnalysisStore } from '@/stores/AnalysisStore';
 
 export type TypedArray =
   | Float32Array | Float64Array
@@ -175,26 +176,60 @@ interface arrayInfo{
   stride:number[]
 }
 
-export function GetTimeSeries(array : arrayInfo, TimeSeriesInfo:TimeSeriesInfo){
+export function GetTimeSeries(TimeSeriesInfo:TimeSeriesInfo){
+  const {analysisMode, analysisArray} = useAnalysisStore.getState()
+  const {dataShape, strides} = useGlobalStore.getState();
   const {uv,normal} = TimeSeriesInfo
-  const {data, shape, stride} = array
+  let dimStride: number, data, px: number, py, pz, shape: number[];
+  const ts: number[] = [];
+  if (analysisMode){
+    shape = dataShape;
+    const sliceSize = parseUVCoords({normal,uv})
+    const slice = sliceSize.map((value, index) =>
+      value === null || shape[index] === null ? null : Math.floor(value * shape[index]));
+    const mapDim = slice.indexOf(null);
+    dimStride = strides[mapDim];
+    pz = slice[0] == null ? 0 : strides[0]*slice[0]
+    py = slice[1] == null ? 0 : strides[1]*slice[1]
+    px = slice[2] == null ? 0 : strides[2]*slice[2]
+    for (let i = 0; i < shape[mapDim] ; i++){
+      const idx = i*dimStride+pz+py+px
+      ts.push(analysisArray[idx])
+    }
+  } else {
+    const {currentChunks} = useZarrStore.getState();
+    const coords = parseUVCoords({normal,uv});
+    const mapDim = coords.indexOf(null);
+    const chunkRanges = [currentChunks.z, currentChunks.y, currentChunks.x];
 
-  //This is a complicated logic check but it works bb
-  const sliceSize = parseUVCoords({normal,uv})
-  const slice = sliceSize.map((value, index) =>
-    value === null || shape[index] === null ? null : Math.floor(value * shape[index]));
-  const mapDim = slice.indexOf(null);
-  const dimStride = stride[mapDim];
-  const pz = slice[0] == null ? 0 : stride[0]*slice[0]
-  const py = slice[1] == null ? 0 : stride[1]*slice[1]
-  const px = slice[2] == null ? 0 : stride[2]*slice[2]
-  const ts = [];
+    // For each non-series dim: which chunk the click falls in, and the fractional position inside it
+    const chunkIdx: (number | undefined)[] = [undefined, undefined, undefined];
+    const localFrac = [0, 0, 0];
+    coords.forEach((c, d) => {
+        if (c === null) return;
+        const [start, end] = chunkRanges[d];
+        const nChunks = end - start;
+        const scaled = Math.min(c * nChunks, nChunks - 1e-6); 
+        const whole = Math.floor(scaled);
+        chunkIdx[d] = start + whole;
+        localFrac[d] = scaled - whole;
+    });
 
-  for (let i = 0; i < shape[mapDim] ; i++){
-    const idx = i*dimStride+pz+py+px
-    ts.push(data[idx])
+    const dataColumn = getChunkColumn(chunkIdx[2], chunkIdx[1], chunkIdx[0], mapDim)
+    if (!dataColumn) return ts
+    const {data, stride, shape} = dataColumn
+    const slice = localFrac.map((f, d) =>
+        d === mapDim ? 0 : Math.min(Math.floor(f * shape[d]), shape[d] - 1));
+    dimStride = stride[mapDim];
+    pz = stride[0]*slice[0]
+    py = stride[1]*slice[1]
+    px = stride[2]*slice[2]
+    for (let i = 0; i < shape[mapDim] ; i++){
+      const idx = i*dimStride+pz+py+px
+      ts.push(data[idx])
+    }
   }
-		return ts;
+	return ts;
 }
 
 function globalIndex(shape: number[], indices: number[]){
@@ -248,7 +283,6 @@ export function GetCurrentArray(overrideStore?: string, overrideVariable?: strin
     const [zStartIdx, zEndIdx] = currentChunks.z
 
     for (let z = zStartIdx; z < zEndIdx; z++) {
-      
       for (let y = yStartIdx; y < yEndIdx; y++) {
         for (let x = xStartIdx; x < xEndIdx; x++) {
           const chunkID = `z${z}_y${y}_x${x}`
@@ -272,6 +306,54 @@ export function GetCurrentArray(overrideStore?: string, overrideVariable?: strin
     }
     return typedArray
   }
+}
+
+function getChunkColumn(xIdx: number | undefined, yIdx: number | undefined, zIdx: number | undefined, mapDim: number){
+	const chunkDim = ['z', 'y', 'x'][mapDim];
+	const { variable, idx4D, initStore}= useGlobalStore.getState()
+	const { currentChunks, ndSlices } = useZarrStore.getState();
+	const {cache} = useCacheStore.getState();
+	const store = initStore
+	const thisVar = variable
+	const scalarIndices = (ndSlices && ndSlices.length > 0) ? ndSlices.filter(s => typeof s === "number").join("_") : (idx4D ?? "");
+	const cacheBase = scalarIndices !== "" ? `${store}_${thisVar}_${scalarIndices}` : `${store}_${thisVar}`;
+    const [chunkStart, chunkEnd] = currentChunks[chunkDim as keyof typeof currentChunks];
+
+    const chunks: { data: ArrayLike<number>, shape: number[], stride: number[] }[] = [];
+    for (let chunkVal = chunkStart; chunkVal < chunkEnd; chunkVal++) {
+        const chunkID = `z${zIdx ?? chunkVal}_y${yIdx ?? chunkVal}_x${xIdx ?? chunkVal}`;
+        const cacheName = `${cacheBase}_chunk_${chunkID}`;
+        const chunk = cache.get(cacheName);
+        if (!chunk) throw new Error(`Chunk ${cacheName} not found in cache`);
+        chunks.push({ data: chunk.data, shape: chunk.shape, stride: chunk.stride });
+    }
+    if (chunks.length === 0) return undefined;
+
+    const outShape = [...chunks[0].shape];
+    outShape[mapDim] = chunks.reduce((acc, c) => acc + c.shape[mapDim], 0);
+    const outStride = [outShape[1] * outShape[2], outShape[2], 1];
+    const Ctor = (chunks[0].data as any).constructor as { new (n: number): any };
+    const out = new Ctor(outShape[0] * outShape[1] * outShape[2]);
+
+    let offset = 0;
+    for (const { data, shape, stride } of chunks) {
+        const base = offset * outStride[mapDim];
+        for (let z = 0; z < shape[0]; z++) {
+            for (let y = 0; y < shape[1]; y++) {
+                const src = z * stride[0] + y * stride[1];
+                const dst = base + z * outStride[0] + y * outStride[1];
+                if (stride[2] === 1) {
+                    // Contiguous row: copy in one go
+                    out.set((data as any).subarray(src, src + shape[2]), dst);
+                } else {
+                    for (let x = 0; x < shape[2]; x++) out[dst + x] = data[src + x * stride[2]];
+                }
+            }
+        }
+        offset += shape[mapDim];
+    }
+
+    return { data: out, shape: outShape, stride: outStride };
 }
 
 export async function GetDimInfo(variable:string){
