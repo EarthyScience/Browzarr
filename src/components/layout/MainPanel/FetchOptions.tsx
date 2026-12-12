@@ -53,7 +53,6 @@ export const toggleClass = "flex items-center gap-1 text-xs text-muted-foregroun
 
 const sectionLabelClass = "text-xs font-medium text-muted-foreground";
 
-export const selectClass = "h-9 rounded-md border border-input bg-transparent px-2 text-sm cursor-pointer";
 
 export const Collapsible = ({ label, open: controlled, onToggle, children }: {
   label: React.ReactNode;

@@ -89,7 +89,6 @@ export function createMorphingMaterial(points=15625){
     const b = cos( positionWorld.x.add( positionWorld.y ).add( time.mul( 0.5 ) ) );
     const mag = min( sin( r.add( g ).add( b ) ).add( 1. ).div( 2. ), 0.996 );
 
-    // const distance = pointerPos.distance(positionWorld.mul(vec3(1,1,0))).inverseSqrt().clamp(1,100)
     material.positionNode = rotateY
     material.colorNode = vec4(texture(u.cmap, vec2(mag, 0.5)).rgb, 1)
     material.scaleNode = float(0.015)

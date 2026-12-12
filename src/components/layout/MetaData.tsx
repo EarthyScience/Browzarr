@@ -1,6 +1,5 @@
 'use client';
 
-import { HiInformationCircle } from "react-icons/hi";
 import React from "react";
 import './css/MetaData.css'
 import {

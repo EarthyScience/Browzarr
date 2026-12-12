@@ -55,11 +55,9 @@ export const LandingShapes = () =>{
 
 	return(
 		<div className='w-[100vw] h-[100vh]'
-			onDragEnter={()=>console.log("Enter")}
 			onDragOver={(e) => e.preventDefault()}   // <-- this is the key
 			onDrop={(e) => {
 				e.preventDefault();
-				console.log("That simple");
 			}}
 		>
 		<WebGPUPlacard />

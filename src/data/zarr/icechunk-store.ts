@@ -1,4 +1,3 @@
-/** biome-ignore-all lint/suspicious/noExplicitAny: <explanation> */
 
 import type { NodeSnapshot } from "icechunk-js";
 import { IcechunkStore } from "icechunk-js";
@@ -7,7 +6,6 @@ import "@/data/codecs/gribberish";
 import { useCacheStore } from "@/stores/CacheStore";
 import { useErrorStore, ZarrError } from "@/stores/ErrorStore";
 import { useGlobalStore } from "@/stores/GlobalStore";
-// import { Repository, HttpStorage } from "icechunk-js";
 import {
 	IcechunkStoreOptions,
 	ZarrMetadata,
@@ -54,7 +52,6 @@ export async function getIcechunkStore(
 		try {
 			const icechunkStore = await IcechunkStore.open(storePath, {
 				branch: options?.branch ?? "main",
-				// formatVersion: "v1",
 				...(options?.tag && { tag: options.tag }),
 				...(options?.snapshot && { snapshot: options.snapshot }),
 				...(needsClient && {

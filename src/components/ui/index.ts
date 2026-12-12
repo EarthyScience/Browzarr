@@ -1,16 +1,12 @@
 import Navbar from "../layout/NavBar/Navbar";
 import Footer from "../layout/Footer";
-import AboutInfo from "../elements/AboutInfo";
-import  Metadata from "../layout/MetaData";
 import ResizeBar from "../layout/LinePlotArea/ResizeBar";
 import YScaler from "../layout/LinePlotArea/YScaler";
 import XScaler from "../layout/LinePlotArea/XScaler";
-import ThemeSwitch from "../widgets/ThemeSwitch";
 import useCSSVariable from "../../hooks/useCSSVariable";
 import ShowLinePlot from "../layout/LinePlotArea/ShowLinePlot";
 import PlotLineButton from "../layout/NavBar/PlotLineButton";
 import Colorbar from "../elements/Colorbar";
-import LocalZarr from "../layout/MainPanel/LocalZarr";
 import MainPanel from "../layout/MainPanel/MainPanel";
 import PlotType from "../layout/MainPanel/PlotType";
 import Variables from "../layout/MainPanel/Variables";
@@ -21,7 +17,6 @@ import PlayButton from "../layout/MainPanel/PlayButton";
 import AnalysisOptions from "../layout/MainPanel/AnalysisOptions";
 import KernelVisualizer from "../elements/KernelVisualizer";
 import ExportImageSettings from "../layout/NavBar/ExportImageSettings";
-import LogoDrawer from "../elements/AboutDrawer";
 import VersionSelector from "../widgets/VersionSelector";
 export { Error } from "../elements/Error";
 export { Hider } from "../widgets/Hider";
@@ -35,18 +30,13 @@ export {AxisBars} from "../elements/AxisBars";
 export {
   Navbar,
   Footer,
-  AboutInfo,
-  LogoDrawer,
-  Metadata,
   ResizeBar,
   YScaler,
   XScaler,
-  ThemeSwitch,
   useCSSVariable,
   ShowLinePlot,
   PlotLineButton,
   Colorbar,
-  LocalZarr,
   MainPanel,
   PlotType,
   Variables,
@@ -61,7 +51,7 @@ export {
 };
 export { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from "./accordion";
 export { Alert, AlertTitle, AlertDescription } from "./alert";
-export { Badge, badgeVariants } from "./badge";
+export { Badge } from "./badge";
 export { Button, buttonVariants } from "./button-enhanced";
 export { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "./card";
 export { Collapsible, CollapsibleTrigger, CollapsibleContent } from "./collapsible";
@@ -110,7 +100,6 @@ export {
 
 
 export { Popover, PopoverContent, PopoverTrigger } from "./popover";
-export { ScrollArea, ScrollBar } from "./scroll-area";
 export {
   Select,
   SelectContent,
@@ -127,17 +116,6 @@ export { Separator } from "./separator";
 export { Switch } from "./switch";
 export { Slider } from "./slider";
 export { Toaster } from "./sonner";
-export {
-  Table,
-  TableHeader,
-  TableBody,
-  TableFooter,
-  TableHead,
-  TableRow,
-  TableCell,
-  TableCaption,
-} from "./table";
-
 export { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip";
 export {QuickTip} from "../widgets/QuickTip"
 export {QuickSelect} from '../widgets/QuickSelect'

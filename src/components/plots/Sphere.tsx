@@ -47,7 +47,6 @@ export const Sphere = () => {
     const {lonBounds, latBounds} = useCoordBounds()
     function HandleTimeSeries(event: THREE.Intersection){
         const point = event.point.normalize();
-        //const uv = XYZtoUV(point, texture?.source.data.width, texture?.source.data.height);
         const uv = XYZtoRemap(point, latBounds, lonBounds);
         uv.y = flipY ? 1 - uv.y : uv.y;
         const normal = new THREE.Vector3(0,0,1)

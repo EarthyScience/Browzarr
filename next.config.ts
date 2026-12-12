@@ -3,7 +3,6 @@ import path from 'path';
 
 const isProd = process.env.NODE_ENV === 'production';
 const basePath = isProd ? (process.env.BASE_PATH || '') : '';
-// const targetFolder = process.env.TARGET_FOLDER || '';
 const assetPrefix = isProd ? (basePath ? `${basePath.replace(/\/$/, '')}/` : '') : '';
 
 /** @type {import('next').NextConfig} */
@@ -40,12 +39,9 @@ const nextConfig = {
     
     // Explicitly set path aliases to match tsconfig.json
     (config.resolve.alias as { [key: string]: string })['@'] = path.resolve(__dirname, 'src');
-    (config.resolve.alias as { [key: string]: string })['@/components'] = path.resolve(__dirname, 'src/components');
     return config;
   },
   
 };
 
-console.log('Current NODE_ENV:', process.env.NODE_ENV);
-// console.log('Current basePath:', nextConfig.basePath);
 export default nextConfig;

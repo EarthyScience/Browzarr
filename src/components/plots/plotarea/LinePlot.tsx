@@ -18,7 +18,6 @@ interface pointInfo{
   showPointInfo:boolean
   plotUnits:string
 }
-const MIN_HEIGHT = 10;
 
 function PointInfo({pointID,pointLoc,showPointInfo, plotUnits}:pointInfo){
   const {plotDim, axisDimNames, axisDimUnits, timeSeries} = useGlobalStore(

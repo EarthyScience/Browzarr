@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import { Button as BaseButton, buttonVariants } from "@/components/ui/button"
-import { cva, type VariantProps } from "class-variance-authority"
+import { cva } from "class-variance-authority"
 import { cn } from "@/lib/utils"
 
 // Extend only the NEW variants — shadcn owns the rest

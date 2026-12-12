@@ -164,29 +164,6 @@ export async function toggleTextureBitDepth(){
 	} else await createDataTexture();
 }
 
-// export async function storeBivariate(valueScales: {minVal: number, maxVal: number}[], useF16=false){
-// 	const {variable, variable2, shareScale, dataShape, setTextureData} = useGlobalStore.getState();
-// 	const pool = getPool();
-// 	const dataLength = dataShape.reduce((a, b) => a * b , 1)
-//   	let textureData: Uint8Array<ArrayBufferLike> | Uint16Array<ArrayBufferLike> = useF16 
-//   		? new Uint16Array(dataLength * 2) 
-// 		: new Uint8Array(dataLength * 2)
-// 	const variables = [variable, variable2];
-// 	const absoluteScales = {
-// 		minVal: Math.min(valueScales[0].minVal, valueScales[1].minVal),
-// 		maxVal: Math.max(valueScales[0].maxVal, valueScales[1].maxVal)
-// 	}
-// 	for (const [idx, thisVar] of variables.entries()) {
-// 		const array = GetCurrentArray(undefined, thisVar);
-// 		const theseScales = shareScale ? absoluteScales : valueScales[idx];
-// 		const result = await pool.dispatch("biTextureData", {
-// 			array, textureData, valueScales: theseScales, idx, dataLength, useF16
-// 		},[array.buffer, textureData.buffer]);
-// 		textureData = result.textureData; // reassign before next iteration
-// 	}
-// 	setTextureData(textureData)
-// }
-
 export function storeBivariate(valueScales: {minVal: number, maxVal: number}[], useF16=false){
 	const {variable, variable2, shareScale, dataShape, setTextureData} = useGlobalStore.getState();
 	const dataLength = dataShape.reduce((a, b) => a * b , 1)

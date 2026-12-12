@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { useMemo, useState, useEffect, useRef } from 'react';
+import { useMemo, useEffect, useRef } from 'react';
 import { parseUVCoords, getUnitAxis, GetTimeSeries, GetCurrentArray, getCRSTimeSeries } from '@/lib/helpers';
 import { sampleCRS } from '@/gpu/textures/ProjectionUtils';
 import { useAnalysisStore } from '@/stores/AnalysisStore';
@@ -154,21 +154,6 @@ export const UVCube = ( {scale} : {scale?:THREE.Vector3} )=>{
   }
 
   useEffect(()=>{
-    // This effect gets the reprojected UVs for all points after reprojecting to move columns when switching to projection
-    // I can't quite get it to work so I will just clear the timeSeries for now. 
-    // if (remapTexture){
-    //   const newTimeSeries: Record<string, Record<string, any>> = {}
-    //   const {timeSeries} = useGlobalStore.getState()
-    //   for (const [tsID, tsObj] of Object.entries(timeSeries)){
-    //     const {uv} = tsObj
-    //     const [thisUV, _isValid] = sample2D(remapTexture, uv.x, flipY ? 1-uv.y: uv.y) // Should always be valid as either was plotted from original CRS, or invalid are not added in new CRS
-        
-    //     if (flipY) thisUV.y = 1-thisUV.y
-    //     const newTSObj = {...tsObj, newUV:thisUV}
-    //     newTimeSeries[tsID] = newTSObj
-    //   }
-    //   useGlobalStore.setState({timeSeries:newTimeSeries})
-    // }
     useGlobalStore.setState({timeSeries:{}, dimCoords:{}})
   },[remapTexture])
 

@@ -1,6 +1,6 @@
 import { OrbitControls } from '@react-three/drei'
 import { useThree, useFrame } from '@react-three/fiber'
-import { useState, useMemo, useEffect, useRef, Fragment } from 'react'
+import { useState, useMemo, useRef, Fragment } from 'react'
 import { parseTimeUnit } from '@/lib/helpers'
 import { useGlobalStore } from '@/stores/GlobalStore';
 import { useShallow } from 'zustand/shallow'

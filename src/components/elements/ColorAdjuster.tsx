@@ -125,15 +125,6 @@ const ColorAdjuster = () => {
 	)
 }
 
-export const functionInjector = (shader:string, colorScale: string | undefined) => {
-	if (!colorScale) return shader;
-	const functionText = `
-		denorm(x);
-		${colorScale}
-		norm(x);
-	`
-	return shader.replace('//LOGIC' , functionText)
-}
 
 
 

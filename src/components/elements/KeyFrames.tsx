@@ -248,7 +248,6 @@ export const KeyFrames = () => {
                     onChange={e =>parseInt(e.target.value) ? setCurrentFrame(Math.max(parseInt(e.target.value), 1)) : setCurrentFrame(1)}
                 />
             </ButtonGroup>
-            {/* <KeyFrameInfo keyframe={currentFrame} keyframesMap={keyFrames} /> */}
 		</div>
         <div className='kf-grid'>
         <button type='button' className='kf-group-header' onClick={() => setShowTracks(!showTracks)}>

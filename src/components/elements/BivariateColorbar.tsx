@@ -1,7 +1,7 @@
 import { useColormapStore } from '@/stores/ColormapStore'
 import React, {useCallback, useEffect, useState, useMemo} from 'react'
 import { useShallow } from 'zustand/shallow'
-import { rgbToCss, Rgb, hexToRgb, mixColors, lerpColor } from "@/lib/colorUtils";
+import { rgbToCss, hexToRgb, mixColors, lerpColor } from "@/lib/colorUtils";
 import { BivariateCanvas } from './BivariateCanvas';
 import {Button} from '@/components/ui'
 import { TbLayoutNavbarCollapse } from "react-icons/tb";

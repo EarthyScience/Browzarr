@@ -291,15 +291,6 @@ export function HandleKernelNums(e: string){
   }
 }
 
-export function HandleCoarselNums(e: string){
-  const newVal = parseInt(e);
-  if (newVal % 2 == 1){
-    return Math.max(1, newVal - 1 )
-  }
-  else{
-    return newVal
-  }
-}
 
 export function deg2rad(deg: number){
   return deg*Math.PI/180;
