@@ -249,13 +249,10 @@ function DecompressArray(compressed : Uint8Array){
 
 // owned=true guarantees the returned array isn't referenced by the cache, so its buffer can be transferred to a worker
 export function GetCurrentArray(overrideStore?: string, overrideVariable?: string, owned=false){
-  const { variable, is4D, idx4D, initStore, strides, dataShape }= useGlobalStore.getState()
-  const { arraySize, currentChunks, ndSlices } = useZarrStore.getState()
+  const { strides, dataShape }= useGlobalStore.getState()
+  const { arraySize, currentChunks } = useZarrStore.getState()
   const {cache} = useCacheStore.getState();
-  const store = overrideStore ? overrideStore : initStore
-  const thisVar = overrideVariable?? variable
-  const scalarIndices = (ndSlices && ndSlices.length > 0) ? ndSlices.filter(s => typeof s === "number").join("_") : (idx4D ?? "");
-  const cacheBase = scalarIndices !== "" ? `${store}_${thisVar}_${scalarIndices}` : `${store}_${thisVar}`;
+  const cacheBase = getCacheBase(overrideStore, overrideVariable)
   if (cache.has(cacheBase)){
       const chunk = cache.get(cacheBase)
       const compressed = chunk?.compressed
@@ -301,7 +298,6 @@ function getCacheBase(overrideStore?: string, overrideVariable?: string){
 	return [overrideStore ?? initStore, overrideVariable ?? variable, scalarIndices].filter(part => part !== "").join("_")
 }
 
-
 export function GetZChunk(zElement: number){
 	const { currentChunks } = useZarrStore.getState()
 	const { cache } = useCacheStore.getState()
@@ -322,33 +318,23 @@ export function GetCurrentSlice(zChunk: number, overrideStore?: string, override
 	const { currentChunks } = useZarrStore.getState()
 	const { cache } = useCacheStore.getState()
 	const cacheBase = getCacheBase(overrideStore, overrideVariable)
-	if (cache.has(cacheBase)){
-		const chunk = cache.get(cacheBase)
-		return chunk.compressed ? DecompressArray(chunk.data) : chunk.data
-	}
+	if (cache.has(cacheBase)) return GetCurrentArray(overrideStore, overrideVariable)
 	let slab = new Float16Array(0)
 	for (let y = currentChunks.y[0]; y < currentChunks.y[1]; y++) {
 		for (let x = currentChunks.x[0]; x < currentChunks.x[1]; x++) {
 			const chunk = cache.get(`${cacheBase}_chunk_z${zChunk}_y${y}_x${x}`)
 			if (!chunk) continue
 			if (!slab.length) slab = new Float16Array(chunk.shape[0] * dataShape[1] * dataShape[2])
-			const [originZ] = chunk.origin
-			const [, startY, startX] = chunk.sliceStart
 			const thisData = chunk.compressed ? DecompressArray(chunk.data) : chunk.data
 			copyChunkToArray(thisData, chunk.shape, chunk.stride, slab, [chunk.shape[0], dataShape[1], dataShape[2]],
-				strides, chunk.origin, [originZ, startY, startX])
+				strides, chunk.origin, [chunk.origin[0], chunk.sliceStart[1], chunk.sliceStart[2]])
 		}
 	}
 	return slab
 }
 
 function getCachedChunk([z, y, x]: number[]){
-    const { variable, idx4D, initStore } = useGlobalStore.getState()
-    const { ndSlices } = useZarrStore.getState();
-    const scalarIndices = ndSlices?.length ? ndSlices.filter(s => typeof s === "number").join("_") : (idx4D ?? "");
-    const cacheBase = [initStore, variable, scalarIndices].filter(part => part !== "").join("_");
-    const cacheName = `${cacheBase}_chunk_z${z}_y${y}_x${x}`;
-    const chunk = useCacheStore.getState().cache.get(cacheName);
+    const chunk = useCacheStore.getState().cache.get(`${getCacheBase()}_chunk_z${z}_y${y}_x${x}`);
     return chunk as { data: any, shape: number[], stride: number[], origin: number[], sliceStart: number[] } | undefined;
 }
 
