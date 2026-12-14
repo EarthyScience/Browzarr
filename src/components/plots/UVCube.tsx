@@ -110,10 +110,7 @@ export const UVCube = ( {scale} : {scale?:THREE.Vector3} )=>{
     timeUV.y = flipY ? 1 - uv.y : uv.y;
     let tempTS;
     if ( crsStrip) tempTS = getCRSTimeSeries(analysisMode ? analysisArray : GetCurrentArray(), {uv, normal}, dataShape, crsStrip)
-    else tempTS = GetTimeSeries(
-      { data: analysisMode ? analysisArray : GetCurrentArray(), shape: dataShape, stride: strides },
-      { uv: newUV ?? timeUV, normal }
-    )
+    else tempTS = GetTimeSeries({ uv: newUV ?? timeUV, normal })
     const plotDim = (normal.toArray()).map((val, idx) => {
       if (Math.abs(val) > 0) {
         return idx;
