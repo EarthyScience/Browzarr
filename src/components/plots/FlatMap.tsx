@@ -6,7 +6,7 @@ import { usePlotStore } from '@/stores/PlotStore';
 import { evaluateColorMap } from '@/gpu/textures';
 import { useAxisIndices, useDimAxis } from '@/hooks';
 import { uniformUpdater } from '@/gpu/tsl/utils/uniformUpdater';
-import { GetCurrentArray, GetCurrentSlice, GetTimeSeries, parseUVCoords } from '@/lib/helpers';
+import { GetCurrentArray, GetCurrentSlice, GetTimeSeries, GetZChunk, parseUVCoords } from '@/lib/helpers';
 import { ThreeEvent } from '@react-three/fiber';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three/webgpu';
@@ -15,7 +15,6 @@ import { sampleCRS } from '@/gpu/textures/ProjectionUtils';
 import { createFlatMapMaterial } from '@/gpu/tsl/flatMap';
 import { InfoViewer } from '@/components/elements/InfoViewer';
 import { SquareMeshes } from './TransectMeshes';
-import { useZarrStore } from '@/stores/ZarrStore';
 const FlatMap = () => {
     // ---- Imports ---- //
     const {flipY, dimNames, dimUnits, isFlat, variable2,
@@ -27,11 +26,10 @@ const FlatMap = () => {
         setPlotDim:s.setPlotDim, updateDimCoords:s.updateDimCoords, 
         updateTimeSeries:s.updateTimeSeries, transferFunc: s.transferFunc
       })))
-    const {animProg, animate, selectTS, colorScale, interpPixels, getColorIdx, incrementColorIdx} = usePlotStore(useShallow(s => ({
-        animProg:s.animProg, animate:s.animate, selectTS:s.selectTS, colorScale: s.colorScale, interpPixels: s.interpPixels,
+    const {animProg, selectTS, colorScale, interpPixels, getColorIdx, incrementColorIdx} = usePlotStore(useShallow(s => ({
+        animProg:s.animProg, selectTS:s.selectTS, colorScale: s.colorScale, interpPixels: s.interpPixels,
         getColorIdx:s.getColorIdx, incrementColorIdx:s.incrementColorIdx
       })))
-    const currentChunks = useZarrStore(s => s.currentChunks)
     const {analysisDim:axis, analysisMode, analysisArray} = useAnalysisStore(useShallow(s => s))
     // --- DIMENSIONS --- //
     const {xIdx, yIdx, zIdx} = useAxisIndices()
@@ -82,34 +80,13 @@ const FlatMap = () => {
       }
     },[analysisMode, axis, dimNames, dimUnits, xIdx, yIdx, zIdx])
 
-    const prevZIndex = useRef()
-
-    const [sampleArrays, setSampleArrays] = useState([])
-    useEffect(()=>{
-		if (analysisMode || animate) return;
-		const zLength = currentChunks.z[1] - currentChunks.z[0]
-		const zOffset = Math.min(Math.floor(animProg * zLength), zLength)
-		const zIndex = zOffset + currentChunks.z[0];
-		if (zIndex == prevZIndex.current) return
-		const thisSlice =  bivariate
-            ? [GetCurrentSlice(zIndex), GetCurrentSlice(zIndex, undefined, variable2)]
-            : [GetCurrentSlice(zIndex)]
-		setSampleArrays(thisSlice)
-		prevZIndex.current = zIndex
-    }, [animate])
-
-    useEffect(()=>{ 
-		const zLength = currentChunks.z[1] - currentChunks.z[0]
-		const zOffset = Math.min(Math.floor(animProg * zLength), zLength)
-		const zIndex = zOffset + currentChunks.z[0];
-		const thisSlice = analysisMode 
-        ? [analysisArray] 
-        : 
-       bivariate
-            ? [GetCurrentSlice(zIndex), GetCurrentSlice(zIndex, undefined, variable2)]
-            : [GetCurrentSlice(zIndex)]
-		setSampleArrays(thisSlice)
-	}, [analysisMode, analysisArray, bivariate, variable2])
+    const zElement = Math.min(Math.floor(animProg * dataShape[0]), dataShape[0] - 1)
+    const {zChunk, zStart} = GetZChunk(zElement)
+    const sampleArrays = useMemo(()=>{
+        if (analysisMode) return [analysisArray]
+        const readArray = (variable?: string) => isFlat ? GetCurrentArray(undefined, variable) : GetCurrentSlice(zChunk, undefined, variable)
+        return bivariate ? [readArray(), readArray(variable2)] : [readArray()]
+    }, [analysisMode, analysisArray, bivariate, variable2, isFlat, zChunk])
 
     const handleMove = useCallback((e: ThreeEvent<PointerEvent>) => {
       if (e.uv) {
@@ -131,13 +108,17 @@ const FlatMap = () => {
         const xId = Math.floor(x * xSize);
         const yId = Math.floor(y * ySize);
         let dataIdx = xSize * yId + xId;
-        const zOffset = isFlat ? 0 : Math.floor(zArray.length * animProg)
+        const zOffset = isFlat 
+			? 0 
+			: analysisMode 
+				? Math.floor(zArray.length * animProg) 
+				: zElement - zStart
         dataIdx += zOffset * xSize*ySize
         const dataVal = sampleArrays.map(val => val ? val[dataIdx] : 0);
         vals.current = dataVal.map(num => transferFunc(num));
         coords.current = (analysisMode && axis == 2) ? [yArray[yId], xArray[xId]] : [xArray[xId],yArray[yId]]
       }
-    }, [sampleArrays, remapTexture, xArray, yArray, zArray, analysisMode, setLoc, transferFunc, isFlat, animProg, axis])
+    }, [sampleArrays, remapTexture, xArray, yArray, zArray, analysisMode, setLoc, transferFunc, isFlat, animProg, axis, zElement, zStart])
     // ----- TIMESERIES ----- //
     function HandleTimeSeries(event: THREE.Intersection){
 		const uv = event.uv;
