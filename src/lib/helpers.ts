@@ -9,6 +9,7 @@ import { getNCDims } from '@/data/zarr/NCGetters';
 import { GetZarrDims } from '@/data/zarr/ZarrLoaderLRU';
 import { getGTDims } from '@/data/zarr/GTGetters';
 import { useAnalysisStore } from '@/stores/AnalysisStore';
+import { usePlotStore } from '@/stores/PlotStore';
 
 export type TypedArray =
   | Float32Array | Float64Array
@@ -292,6 +293,37 @@ export function GetCurrentArray(overrideStore?: string, overrideVariable?: strin
     }
     return typedArray
   }
+}
+
+export function GetCurrentSlice(zIndex:number, overrideStore?: string, overrideVariable?: string){
+	const { variable, idx4D, initStore, strides, dataShape } = useGlobalStore.getState()
+	const { currentChunks, ndSlices } = useZarrStore.getState()
+	const { cache } = useCacheStore.getState()
+	const thisVar = overrideVariable ?? variable
+	const scalarIndices = ndSlices?.length ? ndSlices.filter(s => typeof s === "number").join("_") : (idx4D ?? "")
+	const cacheBase = [overrideStore ?? initStore, thisVar, scalarIndices].filter(part => part !== "").join("_")
+	if (cache.has(cacheBase)){
+		const chunk = cache.get(cacheBase)
+		const data = chunk.compressed ? DecompressArray(chunk.data) : chunk.data
+		return data.slice(zIndex * strides[0], (zIndex + 1) * strides[0])
+	}
+	const slice = new Float16Array(dataShape[1] * dataShape[2])
+	for (let z = currentChunks.z[0]; z < currentChunks.z[1]; z++) {
+		for (let y = currentChunks.y[0]; y < currentChunks.y[1]; y++) {
+			for (let x = currentChunks.x[0]; x < currentChunks.x[1]; x++) {
+				const chunk = cache.get(`${cacheBase}_chunk_z${z}_y${y}_x${x}`)
+				if (!chunk) continue
+				const [originZ] = chunk.origin || [0]
+				const [startZ, startY, startX] = chunk.sliceStart || [0, 0, 0]
+				const firstZ = Math.floor(originZ - startZ)
+				if (zIndex < firstZ || zIndex >= firstZ + chunk.shape[0]) continue
+				const thisData = chunk.compressed ? DecompressArray(chunk.data) : chunk.data
+				copyChunkToArray(thisData, chunk.shape, chunk.stride, slice, [1, dataShape[1], dataShape[2]],
+					strides, chunk.origin || [0, 0, 0], [startZ + zIndex, startY, startX])
+			}
+		}
+	}
+	return slice
 }
 
 function getCachedChunk([z, y, x]: number[]){

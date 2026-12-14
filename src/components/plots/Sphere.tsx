@@ -1,11 +1,10 @@
 import { evaluateColorMap } from '@/gpu/textures';
 import { uniformUpdater } from '@/gpu/tsl/utils/uniformUpdater';
-import { useAnalysisStore } from '@/stores/AnalysisStore';
 import { useGlobalStore } from '@/stores/GlobalStore';
 import { usePlotStore } from '@/stores/PlotStore';
 import { useDimAxis } from '@/hooks';
 import { useCoordBounds } from '@/hooks/useCoordBounds';
-import { GetCurrentArray, GetTimeSeries, parseUVCoords } from '@/lib/helpers';
+import { GetTimeSeries, parseUVCoords } from '@/lib/helpers';
 import { useMemo, useEffect } from 'react';
 import * as THREE from 'three';
 import { useShallow } from 'zustand/shallow';
@@ -21,18 +20,16 @@ function XYZtoRemap(xyz : THREE.Vector3, latBounds: number[], lonBounds : number
 }
 
 export const Sphere = () => {
-    const { dimNames, dimUnits, dataShape, strides, flipY,
+    const { dimNames, dimUnits, flipY,
           setPlotDim,updateDimCoords, updateTimeSeries} = useGlobalStore(useShallow(s => ({
-            dimNames: s.dimNames, dimUnits: s.dimUnits, 
-            dataShape: s.dataShape, strides: s.strides, flipY: s.flipY, 
+            dimNames: s.dimNames, dimUnits: s.dimUnits, flipY: s.flipY, 
             setPlotDim: s.setPlotDim, updateDimCoords: s.updateDimCoords, updateTimeSeries: s.updateTimeSeries
           })))
     const { selectTS, sphereResolution, interpPixels, colorScale,
       getColorIdx, incrementColorIdx} = usePlotStore(useShallow(s => ({
         selectTS: s.selectTS, sphereResolution: s.sphereResolution, interpPixels: s.interpPixels, colorScale: s.colorScale,
          getColorIdx: s.getColorIdx, incrementColorIdx: s.incrementColorIdx
-      })))
-    const {analysisMode, analysisArray} = useAnalysisStore(useShallow(s => s))   
+      }))) 
     const {xArray, yArray, zArray} = useDimAxis();
     const dimSlices = [zArray, yArray, xArray];
     const geometry = useMemo(() => new THREE.IcosahedronGeometry(1, sphereResolution), [sphereResolution]);
