@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import proj4 from 'proj4';
 import { getAxisIndices } from '@/hooks/useAxisIndices';
 import { useZarrStore } from '@/stores/ZarrStore';
-import { getDimAxis, getAxisDimAxis} from '@/hooks';
+import { getDimAxis } from '@/hooks';
 
 export function checkProjString(projString: string){
     const {setError} = useErrorStore.getState()
