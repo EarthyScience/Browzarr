@@ -10,7 +10,7 @@ import { getValueScales } from "@/hooks";
 export async function Analysis(){
 	const { strides, dataShape, plotOn, scalingFactors, setIsFlat, setStatus, setMainTextures, setValueScales, setScalingFactors } = useGlobalStore.getState()
     const { useTwo, variable2, analysisInfo, valueScalesOrig, analysisStore, analysisMode, analysisArray, analysisShape,
-        setValueScalesOrig, setAnalysisArray, setAnalysisMode, setAnalysisShape } = useAnalysisStore.getState()
+        setValueScalesOrig, setUseTwo, setAnalysisArray, setAnalysisMode, setAnalysisShape } = useAnalysisStore.getState()
     const {setPlotType} = usePlotStore.getState();
     const valueScales = getValueScales()
     if (!analysisInfo) return;
@@ -46,6 +46,7 @@ export async function Analysis(){
     const thisShape = result.shape
     const newScalingFactor = result.scalingFactor;
     setAnalysisShape(thisShape);
+    if (thisShape.length < dimInfo.shape.length) setUseTwo(false);
     // --- Value scaling logic --- //
     let minVal, maxVal;
     const needsRescale = ['Deviation', 'Linear', 'Covariance', 'CUMSUM3D'].some(op => operation.includes(op)) ||
