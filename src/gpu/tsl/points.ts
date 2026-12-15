@@ -1,7 +1,7 @@
 import {
     clamp,
     float, Fn, fract, If, instanceIndex, int,
-    ivec3, min, select, uint,
+    ivec3, min, select, texture, uint,
     userData, varying, vec2, vec3, vec4
 } from 'three/tsl';
 import * as THREE from 'three/webgpu';
@@ -14,7 +14,7 @@ export function createPointMaterial(bivariate: boolean){
     const depth = uint( u.pointShape.x );
     const height = uint( u.pointShape.y );
     const width = uint( u.pointShape.z ).toVar();
-    const aspect = height.toFloat().div(width)
+    const aspect = u.volumeScale.y.div(u.volumeScale.x)
     const timeAspect = depth.toFloat().div(width)
     const offset = userData('offset', 'int')
     const globalIndex = instanceIndex.add(offset)
@@ -27,7 +27,7 @@ export function createPointMaterial(bivariate: boolean){
 	const texCoord = Fn(() => {
 		const norm = vec3(voxel).div(vec3(width.sub(1), height.sub(1), depth.sub(1))).toVar()
         thisUV.assign(norm.xy);
-		const xy = h.reprojectUV(norm.xy)
+		const xy = select(u.remapBorders, h.reprojectUV(norm.xy), select(u.reproject, texture(u.remapTexture, norm.xy).rg, norm.xy))
 		return vec3(xy, fract(norm.z.sub(u.animateProg)));
 	})()
     const positon = Fn(()=>{
