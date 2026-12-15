@@ -64,7 +64,7 @@ export async function Analysis(){
     }
     setValueScales([{ minVal, maxVal }]);
     const textureData = new Uint8Array(newArray.length)
-    const range = (maxVal - minVal)
+    const range = (maxVal - minVal) || 1
     for (let i = 0; i < newArray.length; i++){
         const normed = (newArray[i] - minVal) / range;
         if (isNaN(normed)){

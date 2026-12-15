@@ -12,6 +12,7 @@ import { parseExtent } from '@/data/geo/parseExtent';
 import { createDataTexture } from '@/gpu/textures/TextureMakers';
 import { useAnalysisStore } from '@/stores/AnalysisStore';
 import { getRasterData } from '@/data/zarr/GTGetters';
+import { useErrorStore } from '@/stores/ErrorStore';
 
 const yieldToPaint = () => new Promise<void>(r => requestAnimationFrame(() => setTimeout(r, 0)));
 
@@ -139,6 +140,9 @@ export const useDataFetcher = () => {
                     setUnits(units)
                     setScalingFactors(scalingFactors)
                     await yieldToPaint();
+                }).catch(error => {
+                    setStatus(null);
+                    useErrorStore.getState().setCustomError(`Failed to load data: ${error?.message ?? error}`);
                 });
             } catch (error) {
                 setStatus(null);

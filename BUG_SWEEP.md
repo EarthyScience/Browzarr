@@ -1,7 +1,7 @@
-# Pre-1.0 Bug Sweep (2026-12-14)
+# Pre-1.0 Bug Sweep (2026-12-14, updated 2026-12-15)
 
 Read-only sweep by six parallel reviewers (store switching, 2D↔3D, reprojection, data pipeline, GPU/analysis/export, UI/tooling).
-Findings are from reading the code; none were reproduced in a browser. Items marked ✅ were spot-checked by hand and confirmed.
+Findings are from reading the code; none were reproduced in a browser. Items marked ✅ were spot-checked by hand and confirmed. Items marked **FIXED** were fixed on `jp/bug_sweep`.
 Duplicates found by multiple reviewers are merged.
 
 **Tooling:** `tsc --noEmit` clean · `vitest` 26/26 pass · `eslint` ~30 errors (mostly React-compiler `set-state-in-effect`, see §7).
@@ -13,11 +13,11 @@ Duplicates found by multiple reviewers are merged.
 | # | Fix | Where |
 |---|-----|-------|
 | 0.1 | ✅ Cache key drops non-plotted dim indices → changing level/band shows old data | `src/data/zarr/GetArray.ts:59-60`, `helpers.ts getCacheBase` |
-| 0.2 | `.catch` on `Promise.all` in `useDataFetcher` → failed loads stick on "Downloading..." | `src/hooks/useDataFetcher.tsx:120-142` |
-| 0.3 | `normalizeArray` `if (!min \|\| !max)` treats `min=0` as missing | `src/gpu/textures/ProjectionTexture.ts:59` |
-| 0.4 | `ResizeBar` computes `boundedHeight` then calls `setHeight(newHeight)` | `src/components/layout/LinePlotArea/ResizeBar.tsx:26-29` |
-| 0.5 | Analysis range 0 → all NaN (`range \|\| 1`) | `src/gpu/Analysis.ts:67-73` |
-| 0.6 | Analysis Execute enabled when `variable2` is `undefined` (checks `=== 'Default'`) | `AnalysisOptions.tsx:327` |
+| 0.2 | **FIXED** `.catch` on `Promise.all` in `useDataFetcher` → failed loads stick on "Downloading..." | `src/hooks/useDataFetcher.tsx:120-142` |
+| 0.3 | **FIXED** `normalizeArray` `if (!min \|\| !max)` treats `min=0` as missing | `src/gpu/textures/ProjectionTexture.ts:59` |
+| 0.4 | **FIXED** `ResizeBar` computes `boundedHeight` then calls `setHeight(newHeight)` | `src/components/layout/LinePlotArea/ResizeBar.tsx:26-29` |
+| 0.5 | **FIXED** Analysis range 0 → all NaN (`range \|\| 1`) | `src/gpu/Analysis.ts:67-73` |
+| 0.6 | **FIXED** Analysis Execute enabled when `variable2` is `undefined` (checks `=== 'Default'`) | `AnalysisOptions.tsx:327` |
 
 ---
 
@@ -31,7 +31,7 @@ Duplicates found by multiple reviewers are merged.
 - **1.6** **MED: `variable`, `plotOn`, `mainTextures` and analysis state are not cleared on store change.** The old plot stays on screen while the getters point at the new store, so time series, analysis and export return zeros or garbage.
 - **1.7** **MED: the NetCDF WASM module is never closed when switching to Zarr or GeoTIFF**, which leaks memory. `StoreInitializer.tsx:224-231`, `LocalZarr.tsx:47`
 - **1.8** **MED: `loadNetCDF` closes the old module while fetches may still be using it**, and two racing NetCDF loads can close each other's module. `loadNetCDF.ts:41`, `dataFetchers.ts:87-110`
-- **1.9** **LOW-MED: GeoTIFF bivariate reads the primary variable's `_meta`** (`variable` instead of `thisVar`). `GTGetters.ts:95`
+- **1.9** **FIXED** **LOW-MED: GeoTIFF bivariate reads the primary variable's `_meta`** (`variable` instead of `thisVar`). `GTGetters.ts:95`
 - **1.10** **LOW-MED: an old store's retry loop (10×500 ms) can raise `zarrFetch` and clear the new store's status.** *Fix:* abort or supersede via the load token. `zarrita-store.ts`, `icechunk-store.ts`, `dataFetchers.ts fetchWithRetry`
 
 ## 2. 2D ↔ 3D / plot-type transitions
@@ -45,8 +45,8 @@ Duplicates found by multiple reviewers are merged.
 ## 3. Reprojection / geo
 
 - **3.1** **HIGH: 0–360 data is shifted 180° after flat reprojection.** `remap360to180Monotonic` sorts `xArray` but the texture columns are not reordered. The point-cloud branch has the same issue. `ProjectionTexture.ts:237-239, 297-305, 394-399`
-- **3.2** **HIGH: country borders are projected from `nativeCRS` instead of EPSG:4326.** Borders collapse when the native CRS is projected (UTM etc.). `CountryBorders.tsx:35-37, 96-103`
-- **3.3** **HIGH: switching plot type re-runs `reproject()` against `xSlice/ySlice = [0,null]`**, which `reproject()` itself writes. That means full axes against a subset texture, so extents are wrong. *Fix:* read slices from ZarrStore, as `resetProjection` does. `ProjectionTexture.ts:388-391`, `Plot.tsx:193-196`
+- **3.2** **FIXED** **HIGH: country borders are projected from `nativeCRS` instead of EPSG:4326.** Borders collapse when the native CRS is projected (UTM etc.). `CountryBorders.tsx:35-37, 96-103`
+- **3.3** **FIXED** **HIGH: switching plot type re-runs `reproject()` against `xSlice/ySlice = [0,null]`**, which `reproject()` itself writes. That means full axes against a subset texture, so extents are wrong. *Fix:* read slices from ZarrStore, as `resetProjection` does. `ProjectionTexture.ts:388-391`, `Plot.tsx:193-196`
 - **3.4** **MED: CF `grid_mapping` is treated as a variable name, but it is an attribute whose value points at the CRS variable.** Standard CF stores therefore report "No CRS". `parseExtent.ts:48-57`
 - **3.5** **MED: non-finite `proj.forward` results (poles under Mercator, off-disk orthographic) reach min/max**, giving a NaN extent and the plot vanishes. *Fix:* skip non-finite values; consider clamping latitude to ±85.06 for 3857. `ProjectionTexture.ts:261-265`
 - **3.6** **MED: irregular-grid border UVs use `xArray[i]`/`yArray[j]` instead of `xSpace`/`ySpace`**, and `% 1` wraps lon=180 to 0. `ProjectionTexture.ts:121-126`
@@ -73,25 +73,25 @@ Duplicates found by multiple reviewers are merged.
 - **5.3** **HIGH: `useTwo` stays on after a reduction**, so the next op pairs a 2D result with the full 3D var2. `AnalysisOptions.tsx:121-130`, `Analysis.ts:22-40`
 - **5.4** **MED: the `CustomShader` path never destroys its buffers.** Its 2D dispatch order is (Y,X), and it has no try/catch. `webGPU.ts:362-481`
 - **5.5** **MED: a missing shader or a compile error leaves "Computing..." stuck.** `webGPU.ts:92` builds `Error(...)` without a `throw`. *Fix:* try/finally in `Analysis()`. `webGPU.ts:114-135`
-- **5.6** **MED: constant analysis output renders as all-NaN** (§0.5).
+- **5.6** **FIXED** **MED: constant analysis output renders as all-NaN** (§0.5).
 - **5.7** **MED: `valueScalesOrig` is never reset**, so resetting after switching variables restores the previous variable's range. `Analysis.ts:57,60`, `AnalysisOptions.tsx:160`
 - **5.8** **MED: the axis dropdown after a reduction lists original-shape indices but is interpreted against `analysisShape`.** `AnalysisOptions.tsx:248-253, 331-341`
 - **5.9** **MED: analysis mode survives a `reFetch` of the same variable** (new slice), so Execute runs on the stale `analysisArray`. `AnalysisOptions.tsx:93-108`
-- **5.10** **MED: animation export only restores keys from the first keyframe.** *Fix:* use `plan.changedStates.visual`. `ExportCanvas.tsx:379-385`
+- **5.10** **FIXED** **MED: animation export only restores keys from the first keyframe.** *Fix:* use `plan.changedStates.visual`. `ExportCanvas.tsx:379-385`
 - **5.11** **MED: a `toBlob` null is skipped**, so ffmpeg's frame sequence stops at the gap and the video is truncated silently. `ExportCanvas.tsx:421-428`
 
 ## 6. UI / state wiring
 
 - **6.1** **HIGH: URL query params write any matching store key with no allow-list**, including setters, textures and `transferFunc`. `?colormap=1` breaks the app. `StoreInitializer.tsx:136-149`
-- **6.2** **HIGH: `normalize` divides by zero when min == max** (the colorbar is now guarded). `helpers.ts:400`, used by Masker
+- **6.2** **FIXED** **HIGH: `normalize` divides by zero when min == max** (the colorbar is now guarded). `helpers.ts:400`, used by Masker
 - **6.3** **MED: `transferFunc` is not reset on variable/store change** (Colorbar reset effect, ColorAdjuster Reset). `Colorbar.tsx:46-53`, `ColorAdjuster.tsx:69`
 - **6.4** **MED: `bivariateSelection` is not reset when bivariate is turned off**, so the colorbar shows var2's name and units. `Colorbar.tsx:26-28`
-- **6.5** **MED: `ResizeBar` clamp is ignored** (§0.4).
+- **6.5** **FIXED** **MED: `ResizeBar` clamp is ignored** (§0.4).
 - **6.6** **MED: `getCookie` calls `JSON.parse` without a try/catch**, so a malformed cookie crashes WelcomeSplash. `lib/cookies.ts:12`
 - **6.7** **MED: Masker's select reads `getState().maskValue`** (no subscription), and `thisFillVal` is never re-synced. `Masker.tsx:16, 66`
 - **6.8** **MED: `handlePlot` can pass `undefined` slices or axis entries**, and `activeDims`/`deactiveDims` aren't re-synced on `meta` change. `MetaData.tsx:318-347`
 - **6.9** **LOW-MED: colorbar drag listeners leak if it unmounts mid-drag.** `UnivariateColorbar.tsx:76-89`
-- **6.10** **LOW-MED: the duplicate-dimension warning effect is missing the `dimNames` dependency.** `MetaData.tsx:327-332`
+- **6.10** **FIXED** **LOW-MED: the duplicate-dimension warning effect is missing the `dimNames` dependency.** `MetaData.tsx:327-332`
 - **6.11** **LOW: `ResizeBar` reads `window.innerHeight` in its `useState` initializer** (only matters if it is ever server-rendered). `ResizeBar.tsx:11`
 
 ## 7. Lint errors worth a look
