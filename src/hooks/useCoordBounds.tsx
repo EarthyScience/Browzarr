@@ -8,9 +8,6 @@ export const useCoordBounds = ()=>{
     const {flipY, borderCompatible} = useGlobalStore(useShallow(s => ({
         flipY: s.flipY, borderCompatible: s.borderCompatible
     })))
-    if (!borderCompatible) return{
-        lonBounds:[-Math.PI, Math.PI], latBounds:[-Math.PI/2, Math.PI/2]
-    }
     const {lonExtent, latExtent, lonResolution, latResolution} = usePlotStore(useShallow(s => ({
         lonExtent: s.lonExtent, latExtent: s.latExtent, lonResolution: s.lonResolution, latResolution: s.latResolution
     })))
@@ -22,6 +19,9 @@ export const useCoordBounds = ()=>{
         flipY && newLatBounds.reverse()
         return [newLonBounds, newLatBounds]
     },[latExtent, lonExtent, lonResolution, latResolution, flipY])
+    if (!borderCompatible) return{
+        lonBounds:[-Math.PI, Math.PI], latBounds:[-Math.PI/2, Math.PI/2]
+    }
     return {
         lonBounds:lonBounds.map(e => deg2rad(e)),
         latBounds: latBounds.map(e => deg2rad(e))

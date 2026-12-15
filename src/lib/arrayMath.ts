@@ -9,7 +9,7 @@ export function ArrayMinMax(array:number[] | TypedArray | TypedArrayBufferLike){
   for (let i = 0; i < array.length; i++){
     const v = array[i];
     if (v < minVal) minVal = v; 
-    else if (v > maxVal) maxVal = v;
+    if (v > maxVal) maxVal = v;
   }
   return [minVal,maxVal]
 }
