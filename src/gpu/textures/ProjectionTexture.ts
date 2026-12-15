@@ -202,7 +202,7 @@ function createInverseUV(
 
 export function handleIrregularGrid(){
     // This is needed for Sphere and other projections where the grid is not uniform. It creates an array for the ticks and update for sphere
-    const {xArray, yArray} = getAxisDimAxis();
+    const {xArray, yArray} = getDimAxis();
     const {flipY, borderCompatible} = useGlobalStore.getState()
     if (!borderCompatible) return;
     const isRegular = isUniformStep(xArray) && isUniformStep(yArray)
