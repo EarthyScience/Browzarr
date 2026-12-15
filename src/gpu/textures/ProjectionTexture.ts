@@ -220,6 +220,8 @@ export function handleIrregularGrid(){
 export function reproject(resolution: number = 256){
     const {nativeCRS, destCRS, plotType, is360Deg, interpPixels} = usePlotStore.getState()
 	const {remapTexture, flipY, borderCompatible } = useGlobalStore.getState()
+    const {xSlice, ySlice} = useZarrStore.getState()
+    usePlotStore.setState({xSlice, ySlice}) // A previous reproject() overwrites these with [0, null]
     let {xArray, yArray} = getDimAxis();
 	const insufficientCRS = !nativeCRS || !destCRS
     if (remapTexture) remapTexture.dispose();
