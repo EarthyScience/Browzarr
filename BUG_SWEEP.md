@@ -12,22 +12,18 @@ Duplicates found by multiple reviewers are merged.
 
 | # | Fix | Where |
 |---|-----|-------|
-| 1 | ✅ `ArrayMinMax`: `else if` → two `if`s (max wrong whenever first elem is max, e.g. descending lat) | `src/lib/arrayMath.ts:11-12` |
-| 2 | ✅ CUMSUM rescale: `Math.abs(minVal), Math.abs(minVal)` → second should be `maxVal` | `src/gpu/webGPU.ts:235` |
-| 3 | ✅ `useCoordBounds` early return before hooks → "Rendered fewer hooks" crash on store switch | `src/hooks/useCoordBounds.tsx:11-13` |
-| 4 | ✅ `k in variables` on a `string[]` is always false → CRS var fallback dead | `src/data/geo/parseExtent.ts:50,56` |
-| 5 | ✅ Cache key drops non-plotted dim indices → changing level/band shows old data | `src/data/zarr/GetArray.ts:59-60`, `helpers.ts getCacheBase` |
-| 6 | `.catch` on `Promise.all` in `useDataFetcher` → failed loads stick on "Downloading..." | `src/hooks/useDataFetcher.tsx:120-142` |
-| 7 | `normalizeArray` `if (!min \|\| !max)` treats `min=0` as missing | `src/gpu/textures/ProjectionTexture.ts:59` |
-| 8 | `ResizeBar` computes `boundedHeight` then calls `setHeight(newHeight)` | `src/components/layout/LinePlotArea/ResizeBar.tsx:26-29` |
-| 9 | Analysis range 0 → all NaN (`range \|\| 1`) | `src/gpu/Analysis.ts:67-73` |
-| 10 | Analysis Execute enabled when `variable2` is `undefined` (checks `=== 'Default'`) | `AnalysisOptions.tsx:327` |
+| 1 | ✅ Cache key drops non-plotted dim indices → changing level/band shows old data | `src/data/zarr/GetArray.ts:59-60`, `helpers.ts getCacheBase` |
+| 2 | `.catch` on `Promise.all` in `useDataFetcher` → failed loads stick on "Downloading..." | `src/hooks/useDataFetcher.tsx:120-142` |
+| 3 | `normalizeArray` `if (!min \|\| !max)` treats `min=0` as missing | `src/gpu/textures/ProjectionTexture.ts:59` |
+| 4 | `ResizeBar` computes `boundedHeight` then calls `setHeight(newHeight)` | `src/components/layout/LinePlotArea/ResizeBar.tsx:26-29` |
+| 5 | Analysis range 0 → all NaN (`range \|\| 1`) | `src/gpu/Analysis.ts:67-73` |
+| 6 | Analysis Execute enabled when `variable2` is `undefined` (checks `=== 'Default'`) | `AnalysisOptions.tsx:327` |
 
 ---
 
 ## 1. Store / dataset / variable switching
 
-- **HIGH: no stale-request guard in `useDataFetcher`.** A slow fetch for variable A can land after B and set shape/valueScales/units, so the texture is built from a mix of A's and B's state. `ZarrStore.abortController`/`fetchKey` exist but are unused. The same code also lacks a `.catch` (see §0 #6). *Fix:* generation token checked after each await, plus an abort signal into the fetchers. `useDataFetcher.tsx:62-165`
+- **HIGH: no stale-request guard in `useDataFetcher`.** A slow fetch for variable A can land after B and set shape/valueScales/units, so the texture is built from a mix of A's and B's state. `ZarrStore.abortController`/`fetchKey` exist but are unused. The same code also lacks a `.catch` (see §0 #2). *Fix:* generation token checked after each await, plus an abort signal into the fetchers. `useDataFetcher.tsx:62-165`
 - **HIGH: only `setupZarr` bumps `loadToken`.** If a slow remote Zarr resolves after a local NetCDF or GeoTIFF has been opened, it overwrites `variables`/`zMeta`. *Fix:* a shared `beginLoad()` token checked in every loader (`loadNetCDF`, `loadGeoTiff`, `LoadLocalZarr`). `StoreInitializer.tsx:151-175`
 - **HIGH: Icechunk branch/tag/snapshot are missing from every cache key.** Opening another snapshot of the same URL serves cached data from the first ref. `StoreInitializer.tsx:212-228`, `ZarrLoaderLRU.ts`, `icechunk-store.ts:248`
 - **MED-HIGH: local cache keys are only the file or folder name.** Two different `output.nc` files share a cache. *Fix:* add size, lastModified or a per-load id. `loadNetCDF.ts:45`, `loadGeoTiff.ts:40`, `LocalZarr.tsx:45`
@@ -51,7 +47,6 @@ Duplicates found by multiple reviewers are merged.
 - **HIGH: 0–360 data is shifted 180° after flat reprojection.** `remap360to180Monotonic` sorts `xArray` but the texture columns are not reordered. The point-cloud branch has the same issue. `ProjectionTexture.ts:237-239, 297-305, 394-399`
 - **HIGH: country borders are projected from `nativeCRS` instead of EPSG:4326.** Borders collapse when the native CRS is projected (UTM etc.). `CountryBorders.tsx:35-37, 96-103`
 - **HIGH: switching plot type re-runs `reproject()` against `xSlice/ySlice = [0,null]`**, which `reproject()` itself writes. That means full axes against a subset texture, so extents are wrong. *Fix:* read slices from ZarrStore, as `resetProjection` does. `ProjectionTexture.ts:388-391`, `Plot.tsx:193-196`
-- **HIGH: switching to sphere after a reprojection keeps the projected axes and shape.** The sphere branch doesn't call the `resetProjection` logic before `handleIrregularGrid`. `ProjectionTexture.ts:229-233`
 - **MED: CF `grid_mapping` is treated as a variable name, but it is an attribute whose value points at the CRS variable.** Standard CF stores therefore report "No CRS". `parseExtent.ts:48-57`
 - **MED: non-finite `proj.forward` results (poles under Mercator, off-disk orthographic) reach min/max**, giving a NaN extent and the plot vanishes. *Fix:* skip non-finite values; consider clamping latitude to ±85.06 for 3857. `ProjectionTexture.ts:261-265`
 - **MED: irregular-grid border UVs use `xArray[i]`/`yArray[j]` instead of `xSpace`/`ySpace`**, and `% 1` wraps lon=180 to 0. `ProjectionTexture.ts:121-126`
@@ -63,7 +58,6 @@ Duplicates found by multiple reviewers are merged.
 - **HIGH: fill-value masking on integer arrays turns NaN into 0**, because `.map` keeps the typed-array type. *Fix:* convert to Float32 first. `workers/tasks/processChunk.ts:38`
 - **HIGH: the float32 fill check `v === fillValue` fails for non-representable fills** (-9999.9, 1e20). *Fix:* compare against `Math.fround(fillValue)`. `processChunk.ts:38`
 - **HIGH: the 200 MB chunk LRU can evict chunks in the middle of a load** while the size guard allows up to about 4 GB. The rescale pass then throws on an undefined chunk, and `GetCurrentArray` silently skips missing chunks, leaving zeros. `CacheStore.ts:11`, `GetArray.ts:162-165`, `helpers.ts:273-274`
-- **HIGH: the worker pool has no `onerror` and no try/catch around `postMessage`.** A crashed worker hangs its job forever and the pool shrinks permanently. `workers/pool.ts:30-41`
 - **MED: an unhandled rejection when a mid-loop `fetchChunk` throws** while earlier jobs are still pending. `GetArray.ts:127-149`
 - **MED: the cache key ignores the axis mapping and where each scalar index sits**, so swapping x/y with square chunks can reuse the wrong entry. `GetArray.ts:59-63`
 - **MED: CF `scale_factor`/`add_offset` are ignored.** NetCDF `preScaling` is computed but never used, and Zarr never reads them. *Verify first* whether netcdf4-wasm already unpacks values. `dataFetchers.ts:47-67, 87-102`
@@ -74,13 +68,12 @@ Duplicates found by multiple reviewers are merged.
 
 ## 5. GPU analysis / keyframes / export / shaders
 
-- **HIGH: CUMSUM rescale typo** (§0 #2).
 - **HIGH: `setScalingFactors([newScalingFactor])` throws away the load-time scaling factor**, so values after analysis are off by 10^k. `Analysis.ts:48`
 - **HIGH: a transfer-function expression that passes validation can throw at call time** (e.g. `select(...)`, a builtin missing from `shaderBuiltins`) and crash the colorbar. *Fix:* test-call it inside `compileShaderExpression`. `lib/shaderToJs.ts:53-61`, `UnivariateColorbar.tsx:100`
 - **HIGH: `useTwo` stays on after a reduction**, so the next op pairs a 2D result with the full 3D var2. `AnalysisOptions.tsx:121-130`, `Analysis.ts:22-40`
 - **MED: the `CustomShader` path never destroys its buffers.** Its 2D dispatch order is (Y,X), and it has no try/catch. `webGPU.ts:362-481`
 - **MED: a missing shader or a compile error leaves "Computing..." stuck.** `webGPU.ts:92` builds `Error(...)` without a `throw`. *Fix:* try/finally in `Analysis()`. `webGPU.ts:114-135`
-- **MED: constant analysis output renders as all-NaN** (§0 #9).
+- **MED: constant analysis output renders as all-NaN** (§0 #5).
 - **MED: `valueScalesOrig` is never reset**, so resetting after switching variables restores the previous variable's range. `Analysis.ts:57,60`, `AnalysisOptions.tsx:160`
 - **MED: the axis dropdown after a reduction lists original-shape indices but is interpreted against `analysisShape`.** `AnalysisOptions.tsx:248-253, 331-341`
 - **MED: analysis mode survives a `reFetch` of the same variable** (new slice), so Execute runs on the stale `analysisArray`. `AnalysisOptions.tsx:93-108`
@@ -90,10 +83,10 @@ Duplicates found by multiple reviewers are merged.
 ## 6. UI / state wiring
 
 - **HIGH: URL query params write any matching store key with no allow-list**, including setters, textures and `transferFunc`. `?colormap=1` breaks the app. `StoreInitializer.tsx:136-149`
-- **HIGH: colorbar divides by zero when min == max, and accepts `parseFloat('')` = NaN.** `normalize` in `helpers.ts:400` (used by Masker) has the same problem. `UnivariateColorbar.tsx:91-97`
+- **HIGH: `normalize` divides by zero when min == max** (the colorbar is now guarded). `helpers.ts:400`, used by Masker
 - **MED: `transferFunc` is not reset on variable/store change** (Colorbar reset effect, ColorAdjuster Reset). `Colorbar.tsx:46-53`, `ColorAdjuster.tsx:69`
 - **MED: `bivariateSelection` is not reset when bivariate is turned off**, so the colorbar shows var2's name and units. `Colorbar.tsx:26-28`
-- **MED: `ResizeBar` clamp is ignored** (§0 #8).
+- **MED: `ResizeBar` clamp is ignored** (§0 #4).
 - **MED: `getCookie` calls `JSON.parse` without a try/catch**, so a malformed cookie crashes WelcomeSplash. `lib/cookies.ts:12`
 - **MED: Masker's select reads `getState().maskValue`** (no subscription), and `thisFillVal` is never re-synced. `Masker.tsx:16, 66`
 - **MED: `handlePlot` can pass `undefined` slices or axis entries**, and `activeDims`/`deactiveDims` aren't re-synced on `meta` change. `MetaData.tsx:318-347`
