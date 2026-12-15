@@ -397,7 +397,7 @@ export function deg2rad(deg: number){
 
 export function normalize(val: number | null | undefined, min:number, max:number){
   if (!val && val !=0) return undefined;
-  return (val-min)/(max-min)
+  return max === min ? 0 : (val-min)/(max-min)
 }
 
 export function denormalize(  norm: number | null | undefined,  min: number,  max: number) {
