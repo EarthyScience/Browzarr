@@ -36,7 +36,8 @@ export const KeyFrameMarker = ({ frame, frames, currentFrame }: KeyFrameMarkerPr
         removeKeyFrame(frame);
         addKeyFrame(newFrame, state); // Overwrites any keyframe already at currentFrame
     };
-    const [percent, setPercent] = useState(((frame - 1 )/(frames - 1)) * 100)
+    const [dragFrame, setDragFrame] = useState<number | null>(null)
+    const percent = (((dragFrame ?? frame) - 1 )/(frames - 1)) * 100
     const lastFrame = useRef(frame)
     const frameFromMove = useCallback((e: React.PointerEvent<SVGSVGElement>)=>{
         if (!e.currentTarget.hasPointerCapture(e.pointerId)) return 
@@ -44,8 +45,7 @@ export const KeyFrameMarker = ({ frame, frames, currentFrame }: KeyFrameMarkerPr
         if (!track) return
         const frame = pointerToFrame(e.clientX, track.getBoundingClientRect(), frames)
         if (frame == lastFrame.current) return;
-        const newPercent = ((frame - 1 )/(frames - 1)) * 100
-        setPercent(newPercent)
+        setDragFrame(frame)
         lastFrame.current = frame;
     },[frames])
 
@@ -76,11 +76,12 @@ export const KeyFrameMarker = ({ frame, frames, currentFrame }: KeyFrameMarkerPr
                     onPointerUp={(e)=> {
                         e.currentTarget.releasePointerCapture(e.pointerId);
                         moveToFrame(lastFrame.current);
+                        setDragFrame(null);
                     }}
                     onPointerCancel={(e)=>{ 
                         e.currentTarget.releasePointerCapture(e.pointerId);
                         lastFrame.current = frame;
-                        setPercent(((frame - 1 )/(frames - 1)) * 100);
+                        setDragFrame(null);
                     }}
                     onPointerMove={frameFromMove}
                 />

@@ -63,9 +63,9 @@ const DrawText = (
     textColor:string
 ) => {
     const { doubleSize, mainTitle,
-    cbarLabels, cbarUnits, cbarLoc, cbarNum, includeColorbar} = useImageExportStore.getState()
+    cbarLabels, cbarUnits, cbarLoc, cbarNum: labelNum, includeColorbar} = useImageExportStore.getState()
 
-    const {variable, variable2, units, bivariate } = useGlobalStore.getState()
+    const {variable, variable2, units, bivariate, valueScales: allValueScales, scalingFactors } = useGlobalStore.getState()
     const valueScales = getValueScales();
     const {cbarStartPos, cbarTop, cbarWidth, cbarHeight} = cbarLocs;
     const transpose = cbarLoc === 'right' || cbarLoc === 'left'
@@ -93,8 +93,6 @@ const DrawText = (
         if (bivariate){
             // ---- TickLabels ---- //
             const {size, cbarStartPos: sqX, cbarTop: sqY} = GetBivariateCbarGeometry(width, height)
-            const {valueScales: allValueScales, scalingFactors} = useGlobalStore.getState()
-            const labelNum = cbarNum
             const locs = linspace(0, 100, labelNum)
             const xVals = linspace(allValueScales[0].minVal, allValueScales[0].maxVal, labelNum)
             const yVals = linspace(allValueScales[1].minVal, allValueScales[1].maxVal, labelNum)
@@ -112,7 +110,6 @@ const DrawText = (
                 ctx.fillText(Num2String(yVals[i]*Math.pow(10, scalingFactors[1])), sqX - 6, sqY + size - size*locs[i]/100)
             }
             // ---- Cbar Label/Units ---- //
-            ctx.fillStyle = textColor
             ctx.font = `${unitSize}px "Segoe UI"`
             ctx.textAlign = 'center'
             ctx.textBaseline = 'top'
@@ -127,11 +124,10 @@ const DrawText = (
         }
         // ---- TickLabels ---- //
         ctx.font = `${cbarTickSize}px "Segoe UI"`
-        const labelNum = cbarNum; // Number of cbar "ticks"
         const valRange = valueScales.maxVal-valueScales.minVal;
         const valScale = 1/(labelNum-1)
         const posDelta = transpose ? 1/(labelNum-1)*cbarHeight : 1/(labelNum-1)*cbarWidth
-        const scaleFactor = Math.pow(10, useGlobalStore.getState().scalingFactors[0] ?? 0)
+        const scaleFactor = Math.pow(10, scalingFactors[0] ?? 0)
         const tickLabel = (i: number) => Num2String((valueScales.minVal+(i*valScale*valRange))*scaleFactor)
         if (transpose){
             ctx.textBaseline = 'middle'
@@ -152,7 +148,6 @@ const DrawText = (
         }
 
         // ---- Cbar Label/Units ---- //
-        ctx.fillStyle = textColor
         ctx.font = `bold ${unitSize}px "Segoe UI"`
         ctx.textAlign = 'center'
         const cbarString = `${cbarLabels[0]?? variable} [${cbarUnits[0]?? units[0]}]`
@@ -178,7 +173,7 @@ const DrawComposite = (
     height: number,
     colors: {bgColor: string, textColor: string},
     animate=false,
-): HTMLCanvasElement | undefined => {
+) => {
 
     const {bgColor, textColor} = colors;
     const { includeBackground, cbarLoc, includeColorbar} = useImageExportStore.getState()
@@ -234,6 +229,11 @@ const DrawComposite = (
     
 }
 
+async function WriteCanvasToFfmpeg(canvas: HTMLCanvasElement, fileName: string, ffmpeg: FFmpeg){
+	const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/png'))
+	if (blob) await ffmpeg.writeFile(fileName, new Uint8Array(await blob.arrayBuffer()))
+}
+
 async function DrawTextOverlay(
     width: number,
     height: number,
@@ -257,15 +257,8 @@ async function DrawTextOverlay(
         height,
         textColor
     )
-    
-    const blob = await new Promise(resolve => {
-        textCanvas.toBlob(resolve, 'image/png');
-    });
-    if (blob) {
-        const buf = await (blob as Blob).arrayBuffer();
-        // Write frames to internal ffMpeg filesystem
-        await ffmpeg.writeFile(`textOverlay.png`, new Uint8Array(buf));
-    }
+
+    await WriteCanvasToFfmpeg(textCanvas, 'textOverlay.png', ffmpeg)
 }
 
 
@@ -292,25 +285,29 @@ const ExportCanvas = ({show}:{show: boolean}) => {
             })
         }
     },[show])
-    useEffect(()=>{   
+    useEffect(()=>{
+    async function RunExport(){
         if (!show || !enableExport) return;
         if (isExportingRef.current) return; // Don't start a second export while one is running
         isExportingRef.current = true;
-        const {animProg} = usePlotStore.getState()
-        const origQuality = usePlotStore.getState().quality;
+        const {animProg, quality:origQuality} = usePlotStore.getState()
         const dpr = useGlobalStore.getState().DPR;
-        setQuality(preview ? 50 : 1000);
-        (!preview || !animate) && useGlobalStore.setState({DPR: window.devicePixelRatio || 1}) // Use default pixel ratio unless its an animation preview
+        const isAnimationPreview = preview && animate
+        const exportDPR = isAnimationPreview ? dpr : (window.devicePixelRatio || 1) // Screen pixel ratio unless its an animation preview
+        setQuality(isAnimationPreview ? 50 : 1000);
+        useGlobalStore.setState({DPR: exportDPR})
         setProgress(0)
         const domWidth = gl.domElement.width;
         const domHeight = gl.domElement.height;
-        let docWidth = useCustomRes ? customRes[0] : (doubleSize ? domWidth * 2 : domWidth);
-        let docHeight = useCustomRes ? customRes[1] : (doubleSize ? domHeight * 2 : domHeight);
+        let docWidth = useCustomRes ? customRes[0] : (doubleSize ? domWidth * 2 : domWidth) / dpr;
+        let docHeight = useCustomRes ? customRes[1] : (doubleSize ? domHeight * 2 : domHeight) / dpr;
         // Ensure even dimensions for encoding
-        docWidth = Math.floor(docWidth / dpr);
-        docHeight = Math.floor(docHeight / dpr);
+        docWidth = Math.floor(docWidth);
+        docHeight = Math.floor(docHeight);
         docWidth -= docWidth % 2;
         docHeight -= docHeight % 2;
+        // Wait for the re-render to apply the new pixel ratio to the renderer
+        for (let i = 0; i < 60 && gl.getPixelRatio() !== exportDPR; i++) await new Promise(requestAnimationFrame)
         // Initialize Reusable Canvas
         if (!compositeCanvasRef.current) {
             compositeCanvasRef.current = document.createElement('canvas');
@@ -374,7 +371,6 @@ const ExportCanvas = ({show}:{show: boolean}) => {
         if (animate){
             usePlotStore.setState({animate:false}) // Disable animation if currently active
             const {keyFrames} = useImageExportStore.getState()
-            const keyFrameList = getSortedKeyFrames(keyFrames);
             // Snapshot plot state touched by keyframes so it can be restored afterwards
             const origVizState: Record<string, any> = {};
             const plotState = usePlotStore.getState() as Record<string, any>;
@@ -383,7 +379,6 @@ const ExportCanvas = ({show}:{show: boolean}) => {
             });
             const ffmpeg = ffmpegRef.current;
             const onProgress = ({ progress }: { progress: number }) => {
-                // progress is a value between 0 and 1
                 setProgress(Math.min(Math.round(progress * 100), 100));
             };
             async function Animate(){
@@ -391,9 +386,7 @@ const ExportCanvas = ({show}:{show: boolean}) => {
                 if (!ffmpeg.loaded) {
                     await ffmpeg.load();
                 }
-
                 ffmpeg.on('progress', onProgress);
-
                 setStatus("Rendering Frames")
 
                 const plan = createAnimationPlan(camera)
@@ -415,15 +408,7 @@ const ExportCanvas = ({show}:{show: boolean}) => {
                     DrawComposite(compositeCanvasRef.current as HTMLCanvasElement, gl, docWidth, docHeight,
                         {bgColor, textColor}, true
                     )
-
-                    const blob = await new Promise(resolve => {
-                        compositeCanvasRef.current?.toBlob(resolve, 'image/png');
-                    });
-                    if (blob) {
-                        const buf = await (blob as Blob).arrayBuffer();
-                        // Write frames to internal ffMpeg filesystem
-                        await ffmpeg.writeFile(`frame${i.toString().padStart(4, '0')}.png`, new Uint8Array(buf));
-                    }
+					await WriteCanvasToFfmpeg(compositeCanvasRef.current as HTMLCanvasElement, `frame${i.toString().padStart(4, '0')}.png`, ffmpeg)
                 }
                 setStatus("Building Animation")
                 await DrawTextOverlay(docWidth, docHeight, textColor, ffmpeg)
@@ -469,7 +454,7 @@ const ExportCanvas = ({show}:{show: boolean}) => {
                     if (ffmpeg.loaded) await CleanupFiles()
                     setStatus(null)
                     setProgress(undefined)
-                    if (useTime || keyFrameList.length) setAnimProg(animProg) // Keyframes also drive time
+                    if (useTime || getSortedKeyFrames(keyFrames).length) setAnimProg(animProg) // Keyframes also drive time
                     if (Object.keys(origVizState).length) usePlotStore.setState(origVizState)
                     Restore()
                 });
@@ -489,6 +474,8 @@ const ExportCanvas = ({show}:{show: boolean}) => {
             }, 'image/png')
             Restore()
         }
+    }
+    RunExport()
     },[exportImg])
 
   return (
