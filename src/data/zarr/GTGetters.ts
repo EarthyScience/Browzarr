@@ -92,7 +92,7 @@ export async function getRasterData(overrideVar?: string){
     setArraySize(thisShape.reduce((a, b) => a * b, 1))
     setCurrentChunks({ x: [0, 1], y: [0, 1], z: [0, 1] }) 
 
-    const meta = cache.get(`${initStore}_${variable}_meta`)
+    const meta = cache.get(`${initStore}_${thisVar}_meta`)
     if (meta.epsg){
         const epsg = meta.epsg
         try{

@@ -377,12 +377,10 @@ const ExportCanvas = ({show}:{show: boolean}) => {
             const keyFrameList = getSortedKeyFrames(keyFrames);
             // Snapshot plot state touched by keyframes so it can be restored afterwards
             const origVizState: Record<string, any> = {};
-            if (keyFrameList.length){
-                const plotState = usePlotStore.getState() as Record<string, any>;
-                Object.keys(keyFrames?.get(keyFrameList[0])?.["visual"] ?? {}).forEach(key => {
-                    origVizState[key] = plotState[key];
-                });
-            }
+            const plotState = usePlotStore.getState() as Record<string, any>;
+            useImageExportStore.getState().changedStates.visual.forEach(key => {
+                origVizState[key] = plotState[key];
+            });
             const ffmpeg = ffmpegRef.current;
             const onProgress = ({ progress }: { progress: number }) => {
                 // progress is a value between 0 and 1

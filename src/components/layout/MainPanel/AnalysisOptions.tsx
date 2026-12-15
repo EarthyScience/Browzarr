@@ -326,7 +326,7 @@ const AnalysisOptions = () => {
                 disabled={
                   !operation ||
                   (operation === 'Convolution' && !Boolean(kernelOp)) ||
-                  (useTwo && variable2 === 'Default')
+                  (useTwo && (!variable2 || variable2 === 'Default'))
                 }
                 variant='pink'
                 onClick={() => {

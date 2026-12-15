@@ -56,7 +56,7 @@ export function resetProjection(){
 
 function normalizeArray(array: number[], min?: number, max?: number): number[]{
     const len = array.length;
-    if (!min || !max){
+    if (min === undefined || max === undefined){
         min = Infinity, max = -Infinity;
         for (let i = 0; i < len; i++){
             const v = array[i];
