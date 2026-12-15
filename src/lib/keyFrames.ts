@@ -167,9 +167,10 @@ function changedKeys(objs: Record<string, unknown>[]): string[] {
 }
 
 export function getChangedStates(keyframes: KeyFrameMap | undefined) {
-  if (!keyframes || keyframes.size < 2) return { visual: [], camera: [] };
+  if (!keyframes || keyframes.size < 2) return { visual: [], camera: [], time: [] };
   const states = Array.from(keyframes.values());
   return {
+    time: changedKeys(states.map(s => ({ time: s.time }))),
     visual: changedKeys(states.map(s => s.visual)),
     camera: changedKeys(states.map(s => s.camera)),
   };

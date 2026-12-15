@@ -4,7 +4,8 @@ import { SubKeyframeMarker } from './KeyFrameMarker';
 interface TrackProps{
     changedStates: {
         visual: string[],
-        camera: string[]
+        camera: string[],
+        time: string[]
     };
     keyFrameList: number[];
     frameCount: number;
@@ -39,7 +40,7 @@ function parseProperty(prop: string) {
 }
 
 const KeyFrameTracks = ({changedStates, keyFrameList, frameCount}: TrackProps) => {
-    const {camera, visual} = changedStates;
+    const {camera, visual, time} = changedStates;
 
     const markerTrack = (keyGroup:string, keyList:string[]) => keyList.map(prop => (
         <div key={prop} className='kf-grid'>
@@ -56,6 +57,7 @@ const KeyFrameTracks = ({changedStates, keyFrameList, frameCount}: TrackProps) =
     ))
     return (
         <div>
+            {markerTrack("time", time)}
             {markerTrack("camera", camera)}
             {markerTrack("visual", visual)}
         </div>

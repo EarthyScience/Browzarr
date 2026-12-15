@@ -245,14 +245,14 @@ const PlayInterFace = ({visible, setKeepOpen, setShowSelf}:{visible : boolean, s
           <span className='text-xs'>{firstLabel}</span>
 
           <Slider
-            value={[Math.round(animProg * zLength)]}
+            value={[Math.round(animProg * sliceDist)]}
             min={0}
-            max={zLength - 1}
+            max={sliceDist - 1}
             step={1}
             className='flex-1'
             onValueChange={(vals: number[]) => {
               const v = Array.isArray(vals) ? vals[0] : 0
-              setAnimProg(v / zLength)
+              setAnimProg(v / sliceDist)
               previousVal.current = v
             }}
           />

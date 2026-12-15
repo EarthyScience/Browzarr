@@ -114,11 +114,12 @@ export const SubKeyframeMarker = ({ frame, frames, keyProp, propName }: MarkerPr
     const thumbRadius = (8 + 8) //Thumbradius plus padding
     if (!keyProp || !keyFrames ) return 
     const [keyFrameType, attribute] = keyProp.split(':')
-    const value = keyFrames.get(frame)?.[keyFrameType]?.[attribute]
+    const isTime = keyFrameType === 'time' // time is stored as a bare number, not a group
+    const value = isTime ? keyFrames.get(frame)?.time : keyFrames.get(frame)?.[keyFrameType]?.[attribute]
     const updateValue = (v: KeyFrameValue) => {
         const kf = keyFrames.get(frame)
         if (!kf) return
-        addKeyFrame(frame, { ...kf, [keyFrameType]: { ...kf[keyFrameType], [attribute]: v } })
+        addKeyFrame(frame, isTime ? { ...kf, time: v } : { ...kf, [keyFrameType]: { ...kf[keyFrameType], [attribute]: v } })
     }
 
     return (
