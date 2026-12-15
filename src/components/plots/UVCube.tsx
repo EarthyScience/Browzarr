@@ -65,17 +65,20 @@ const UpdateUVs = (
 
 export const UVCube = ( {scale} : {scale?:THREE.Vector3} )=>{
 
-  const {setTimeSeries,setPlotDim,setDimCoords, updateTimeSeries, 
-    updateDimCoords} = useGlobalStore(
-    useShallow(s => s))
-
+  const {shape, dataShape, axisDimNames,axisDimUnits, remapTexture, flipY,
+    setTimeSeries,setPlotDim,setDimCoords, updateTimeSeries, 
+    updateDimCoords} = useGlobalStore(useShallow(s =>({
+      shape: s.shape, axisDimNames: s.axisDimNames, axisDimUnits: s.axisDimUnits, dataShape: s.dataShape,
+      remapTexture: s.remapTexture, flipY: s.flipY, setTimeSeries: s.setTimeSeries, setPlotDim: s.setPlotDim, setDimCoords: s.setDimCoords,
+      updateTimeSeries: s.updateTimeSeries, updateDimCoords: s.updateDimCoords
+    })))
   const {analysisMode, analysisArray} = useAnalysisStore(useShallow(s => s))
-  const {shape, dataShape, strides, axisDimNames,axisDimUnits, remapTexture, flipY} = useGlobalStore(
-    useShallow(s => s))
-  
   const {xArray, yArray, zArray} = useDimAxis();
   const allAxis = [zArray, yArray, xArray];
-  const {selectTS, xRange, yRange, zRange,getColorIdx, incrementColorIdx} = usePlotStore(useShallow(s => s))
+  const {selectTS, xRange, yRange, zRange,getColorIdx, incrementColorIdx} = usePlotStore(useShallow(s =>({
+    selectTS: s.selectTS, xRange: s.xRange, yRange: s.yRange, zRange: s.zRange,
+    getColorIdx: s.getColorIdx, incrementColorIdx: s.incrementColorIdx
+  })))
 
   const lastNormal = useRef<number | null>( 0 )
 	
