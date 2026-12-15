@@ -8,7 +8,7 @@ import { usePlotStore } from "@/stores/PlotStore";
 import { getValueScales } from "@/hooks";
 
 export async function Analysis(){
-	const { strides, dataShape, plotOn, setIsFlat, setStatus, setMainTextures, setValueScales, setScalingFactors } = useGlobalStore.getState()
+	const { strides, dataShape, plotOn, scalingFactors, setIsFlat, setStatus, setMainTextures, setValueScales, setScalingFactors } = useGlobalStore.getState()
     const { useTwo, variable2, analysisInfo, valueScalesOrig, analysisStore, analysisMode, analysisArray, analysisShape,
         setValueScalesOrig, setAnalysisArray, setAnalysisMode, setAnalysisShape } = useAnalysisStore.getState()
     const {setPlotType} = usePlotStore.getState();
@@ -45,7 +45,6 @@ export async function Analysis(){
     const newArray = result.array;
     const thisShape = result.shape
     const newScalingFactor = result.scalingFactor;
-    setScalingFactors([newScalingFactor])
     setAnalysisShape(thisShape);
     // --- Value scaling logic --- //
     let minVal, maxVal;
@@ -53,6 +52,8 @@ export async function Analysis(){
         ['Deviation', 'Linear', 'Covariance', 'CUMSUM3D'].some(op => kernelOp?.includes(op))
     ;
     const isCorrelation = operation.includes('Correlation') || kernelOp?.includes('Correlation');
+    // Correlation is unitless. Everything else keeps the load-time scaling
+    setScalingFactors([isCorrelation ? 0 : (scalingFactors[0] ?? 0) + newScalingFactor])
     if (needsRescale) {
         if (!valueScalesOrig) setValueScalesOrig(valueScales);
         [minVal, maxVal] = ArrayMinMax(newArray);
