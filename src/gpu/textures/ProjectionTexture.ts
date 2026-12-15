@@ -262,6 +262,7 @@ export function reproject(resolution: number = 256){
     // Get min/max of new CRS for new Axis'
     for (const [x, y] of boundaryPoints) {
         const [px, py] = proj.forward([x, y]);
+        if (!isFinite(px) || !isFinite(py)) continue;
         minX = Math.min(minX, px); maxX = Math.max(maxX, px);
         minY = Math.min(minY, py); maxY = Math.max(maxY, py);
     }    
