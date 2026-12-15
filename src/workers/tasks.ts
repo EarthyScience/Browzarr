@@ -56,8 +56,12 @@ async function readRasterData({gtSource, fetchOptions, imageNum, winX, winY, sam
         samples: [sample]
     })
     const {width,height} = data
-    const valueScale = arrayRange(data[0] as Uint8Array)
-    return {data:data[0], width, height, valueScale}
+    const noData = image.getGDALNoData()
+    const raster = noData !== null && Number.isFinite(noData)
+        ? Float32Array.from(data[0] as Uint8Array, v => v === noData || v === Math.fround(noData) ? NaN : v)
+        : data[0]
+    const valueScale = arrayRange(raster as Uint8Array)
+    return {data:raster, width, height, valueScale}
 }
 
 function decompressArray({array}:{array:Uint8Array}){
