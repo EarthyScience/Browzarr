@@ -41,16 +41,20 @@ export function RescaleArray(array: Float16Array | Float32Array, scalingFactor: 
 export function ToFloat16(
 	array: Float32Array,
 	scalingFactor?: number,
+	fillValue?: number,
 ): [Float16Array, number | undefined, {min: number, max: number}] {
 	const initialScale = scalingFactor ?? 0;
 	const len = array.length;
 	const newArray = new Float16Array(len);
+	const fillValueFloat32 = Math.fround(fillValue ?? NaN);
+	const isFill = (v: number) => v === fillValue || v === fillValueFloat32;
 
 	// Single pass for finite min/max of the raw (unscaled) data
 	let min = Infinity;
 	let max = -Infinity;
 	for (let i = 0; i < len; i++) {
 		const v = array[i];
+		if (isFill(v)) continue;
 		if (v < min && isFinite(v)) min = v;
 		if (v > max && isFinite(v)) max = v;
 	}
@@ -62,7 +66,7 @@ export function ToFloat16(
 	const maxAbs = Math.max(Math.abs(min), Math.abs(max)) * Math.pow(10, -initialScale);
 	if (!(maxAbs > 0)) {
 		for (let i = 0; i < len; i++) {
-			newArray[i] = array[i] === 0 ? 0 : NaN;
+			newArray[i] = array[i] === 0 && !isFill(0) ? 0 : NaN;
 		}
 		return [newArray, initialScale || undefined, {min, max}];
 	}
@@ -73,7 +77,7 @@ export function ToFloat16(
 			: initialScale;
 	const multiplier = Math.pow(10, -newScalingFactor);
 	for (let i = 0; i < len; i++) {
-		newArray[i] = array[i] * multiplier;
+		newArray[i] = isFill(array[i]) ? NaN : array[i] * multiplier;
 	}
 	return [newArray, newScalingFactor || undefined, {min, max}];
 }

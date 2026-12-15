@@ -35,9 +35,7 @@ export interface processOut{
 export async function processChunk({raw, fillValue, scalingFactor, coarsen, compress, hasZ, indices, kernelInfo}:processIn): Promise<processOut>{
     const {kernelSize, kernelDepth} = kernelInfo;
     const {zIndexInRaw, yIndexInRaw, xIndexInRaw} = indices;
-    const rawData = Number.isFinite(fillValue) ? raw.data.map((v: number) => v === fillValue ? NaN : v) : raw.data; // Don't map if no fillvalue
-    
-    const [chunkF16Raw, newScalingFactor, range] = ToFloat16(rawData, scalingFactor);
+    const [chunkF16Raw, newScalingFactor, range] = ToFloat16(raw.data, scalingFactor, fillValue);
     let chunkF16 = chunkF16Raw;
 
     let thisShape = hasZ ? [raw.shape[zIndexInRaw], raw.shape[yIndexInRaw], raw.shape[xIndexInRaw]] : [raw.shape[yIndexInRaw], raw.shape[xIndexInRaw]];
