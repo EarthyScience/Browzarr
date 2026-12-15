@@ -154,8 +154,8 @@ const Orbiter = ({isFlat} : {isFlat  : boolean}) =>{
 const MemoOrbit = React.memo(Orbiter)
 
 const Plot = () => {
-  const {isFlat, DPR, dataShape, setIsFlat } = useGlobalStore(useShallow(s =>({
-    isFlat: s.isFlat, DPR: s.DPR, dataShape: s.dataShape, setIsFlat: s.setIsFlat
+  const {isFlat, DPR, dataShape, remapTexture, setIsFlat } = useGlobalStore(useShallow(s =>({
+    isFlat: s.isFlat, DPR: s.DPR, remapTexture: s.remapTexture, dataShape: s.dataShape, setIsFlat: s.setIsFlat
     })))
   const keyFrameEditor = useImageExportStore(s => s.keyFrameEditor)
   const {plotType, displaceFaces, setPlotType} = usePlotStore(useShallow(s => ({
@@ -192,10 +192,9 @@ const Plot = () => {
   useEffect(()=>{ // Rotates flat back when changing away
     usePlotStore.setState({rotateFlat: false})
     const thisUnique = ['sphere','point-cloud'].includes(plotType)
-    if ((thisUnique || prevUniqueRep.current != thisUnique))reproject(); // Reproject if unique unless changing from unique to non-unique. Also only if already remapped
+    if ((thisUnique || prevUniqueRep.current != thisUnique) && remapTexture)reproject(); // Reproject if unique unless changing from unique to non-unique. Also only if already remapped
     prevUniqueRep.current = thisUnique;
   },[plotType])
-
   useEffect(()=>{
     const loader = new THREE.TextureLoader()
     async function SetTextures(){
