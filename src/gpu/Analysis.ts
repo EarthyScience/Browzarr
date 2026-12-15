@@ -81,7 +81,7 @@ export async function Analysis(){
     }
     const newFlat = thisShape.length == 2
     setIsFlat(newFlat);
-    setPlotType(newFlat ? 'flat' : 'volume' );
     setAnalysisMode(true);
+    setPlotType(newFlat ? 'flat' : 'volume' );
     setStatus(null);
 }
