@@ -1,4 +1,4 @@
-import { calculateStrides } from "@/lib/helpers";
+import { calculateStrides, getCacheBase } from "@/lib/helpers";
 import { useCacheStore } from "@/stores/CacheStore";
 import { useErrorStore } from "@/stores/ErrorStore";
 import { useGlobalStore } from "@/stores/GlobalStore";
@@ -10,7 +10,7 @@ import { NCFetcher, Selection, zarrFetcher } from "./dataFetchers";
 type Range = [number, number];
 
 export async function GetArray(varOveride?: string) {
-    const { idx4D, initStore, variable, setProgress, setStrides, setStatus } = useGlobalStore.getState();
+    const { idx4D, variable, setProgress, setStrides, setStatus } = useGlobalStore.getState();
     const { compress, ndSlices, axisMapping, coarsen, kernelSize, kernelDepth, useNC, setCurrentChunks, setArraySize } = useZarrStore.getState();
     const { cache } = useCacheStore.getState();
     const fetcher = useNC ? NCFetcher() : zarrFetcher();
@@ -56,11 +56,7 @@ export async function GetArray(varOveride?: string) {
     // Where the output array starts, in (coarsened) absolute coordinates
     const sliceStart = slices.map(([lo], i) => lo / kernels[i]);
 
-    const scalarIndices = (ndSlices && ndSlices.length > 0) ? ndSlices.filter(s => typeof s === "number").join("_") : "";
-    let cacheBase = scalarIndices !== "" ? `${initStore}_${targetVariable}_${scalarIndices}` : `${initStore}_${targetVariable}`;
-    if (rank >= 4 && idx4D !== undefined && idx4D !== null) {
-        cacheBase = `${cacheBase}_time${idx4D}`;
-    }
+    const cacheBase = getCacheBase(undefined, targetVariable);
 
     // Selection for the non-plotted dims. Plotted dims are overwritten per chunk.
     const baseSelection: Selection = Array.from({ length: rank }, (_, i) => {
