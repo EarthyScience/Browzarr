@@ -47,13 +47,13 @@ export const parseExtent = async () => {
 	const {metadata, variables, flipY} = useGlobalStore.getState()
 	const hasCRS = metadata ? hasAny(metadata, COMMON_CRS_NAMES) : false;
 	const hasPointer = metadata ? hasAny(metadata, COMMON_POINTER_NAMES) : false;
-	const hasCRSVar = COMMON_CRS_NAMES.some(k => k in variables);
+	const hasCRSVar = COMMON_CRS_NAMES.some(k => variables.includes(k));
 	let validCRS = undefined
 	if (hasCRS && metadata){ // Metadata can't be undefined while hasCRS is true, but whatever
 		validCRS = checkForCRS(metadata)
 	}else if (hasPointer && metadata){
 		for (const varName of COMMON_POINTER_NAMES){
-			if (!(varName in variables)) continue;
+			if (!variables.includes(varName)) continue;
 			validCRS = checkForCRS(await GetAttributes(varName));
 			if (validCRS) break;
 		}

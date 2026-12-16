@@ -2,6 +2,7 @@ import { useGlobalStore } from '@/stores/GlobalStore'
 import { usePlotStore } from '@/stores/PlotStore'
 import { useColormapStore } from '@/stores/ColormapStore'
 import { useEffect, useRef } from 'react'
+import { invalidate } from '@react-three/fiber'
 import * as THREE from 'three'
 import { useShallow } from 'zustand/shallow'
 import { useCoordBounds } from '@/hooks/useCoordBounds'
@@ -9,11 +10,11 @@ import * as u from '@/gpu/tsl/utils/uniforms'
 import { useValueScales } from '@/hooks'
 
 export function uniformUpdater(){
-    const {cScale, cOffset, animProg, nanTransparency, nanColor, fillValue, maskValue, valueRange, 
+    const {cScale, cOffset, nanTransparency, nanColor, fillValue, maskValue, valueRange,
         useBorderTexture, borderColor, borderWidth, is360Deg, showBorders, interpPixels, colorScale,
         xRange, yRange, zRange, quality, displacement, offsetNegatives, scalePoints,
         pointSize, scaleIntensity, timeScale, plotType} = usePlotStore(useShallow(s => ({
-            cScale: s.cScale, cOffset: s.cOffset, animProg: s.animProg, nanTransparency: s.nanTransparency, nanColor: s.nanColor, fillValue: s.fillValue, maskValue: s.maskValue, valueRange: s.valueRange,
+            cScale: s.cScale, cOffset: s.cOffset, nanTransparency: s.nanTransparency, nanColor: s.nanColor, fillValue: s.fillValue, maskValue: s.maskValue, valueRange: s.valueRange,
             useBorderTexture: s.useBorderTexture, borderColor: s.borderColor, borderWidth: s.borderWidth, is360Deg: s.is360Deg, showBorders: s.showBorders, interpPixels: s.interpPixels, colorScale: s.colorScale,
             xRange: s.xRange, yRange: s.yRange, zRange: s.zRange, quality: s.quality, displacement: s.displacement, offsetNegatives: s.offsetNegatives, scalePoints: s.scalePoints,
             pointSize: s.pointSize, scaleIntensity: s.scaleIntensity, timeScale: s.timeScale, plotType: s.plotType
@@ -49,9 +50,11 @@ export function uniformUpdater(){
         u.mixMode.value = mixMode;
     }, [colormap, bottomLeft, bottomRight, topLeft, resolution, mixMode])
     // ---ANIMATION --- //
-    useEffect(()=>{
-        u.animateProg.value = animProg;
-    }, [animProg])
+    useEffect(()=>{ // Subscribed directly so playback doesn't re-render every plot component per tick
+        const update = (animProg: number) => { u.animateProg.value = animProg; invalidate() }
+        update(usePlotStore.getState().animProg)
+        return usePlotStore.subscribe((state, prev) => state.animProg !== prev.animProg && update(state.animProg))
+    }, [])
     // --- REPROJECTION --- //
     useEffect(()=>{
         u.remapTexture.value = remapTexture?? new THREE.DataTexture();

@@ -31,12 +31,21 @@ class Pool {
     this.ensureWorkers();
     while (this.idle.length && this.queue.length) {
       const w = this.idle.pop()!, job = this.queue.shift()!;
-      w.onmessage = ({ data: { out, err } }) => {
+      const settle = (finish: () => void) => {
         this.idle.push(w);
-        err ? job.fail(err) : job.ok(out);
+        finish();
         this.next();
       };
-      w.postMessage({ task: job.task, data: job.data }, job.transfer);
+      w.onmessage = ({ data: { out, err } }) => settle(() => err ? job.fail(err) : job.ok(out));
+      w.onerror = (event) => {
+        event.preventDefault();
+        settle(() => job.fail(event.message));
+      };
+      try {
+        w.postMessage({ task: job.task, data: job.data }, job.transfer);
+      } catch (error) {
+        settle(() => job.fail(error));
+      }
     }
   }
 }

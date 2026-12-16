@@ -24,7 +24,7 @@ const ResizeBar = ({height,setHeight}:{height:number,setHeight:React.Dispatch<Re
     const updateHeight = useCallback((newHeight: number) => {
         requestAnimationFrame(() => {
             const boundedHeight = Math.min(Math.max(newHeight, MIN_HEIGHT), maxHeight);
-            setHeight(newHeight);
+            setHeight(boundedHeight);
         });
     }, [setHeight, maxHeight]);
     

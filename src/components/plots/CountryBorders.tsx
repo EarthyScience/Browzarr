@@ -69,8 +69,8 @@ function wrapLon(lon: number, bounds: [number, number], bypass?:boolean) {
 }
 
 function Borders({features}:{features: any}){
-    const { plotType, nativeCRS, destCRS } = usePlotStore(useShallow(s => ({
-        plotType:s.plotType, nativeCRS:s.nativeCRS, destCRS:s.destCRS
+    const { plotType, destCRS } = usePlotStore(useShallow(s => ({
+        plotType:s.plotType, destCRS:s.destCRS
     })))
     const {axisDimArrays, remapTexture } = useGlobalStore(useShallow(s => ({
         axisDimArrays:s.axisDimArrays, remapTexture:s.remapTexture
@@ -95,12 +95,12 @@ function Borders({features}:{features: any}){
     }
 	const proj = useMemo(()=>{
 		try{
-			const proj = proj4(nativeCRS as string, destCRS as string)
+			const proj = proj4('EPSG:4326', destCRS as string)
 			return proj
 		} catch (err) {
 			return undefined
 		}
-	},[nativeCRS, destCRS])
+	},[destCRS])
 
     const lineShaderMat = useMemo(() => createBorderMaterial(), [])
     const lineGeometries:THREE.BufferGeometry<THREE.NormalBufferAttributes, THREE.BufferGeometryEventMap>[] = useMemo(() => {

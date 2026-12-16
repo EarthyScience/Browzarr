@@ -17,7 +17,7 @@ const Colormaps = () => {
   const popoverSide = usePanelSide();
   const colormapBG = useMemo(()=> bivariate
     ? getBivariateCss(bottomLeft, bottomRight, topLeft, mixMode, resolution)
-    : getColormapGradientCss((colormapName === 'Default' ? 'Spectral' : colormapName) || 'Spectral')
+    : getColormapGradientCss(colormapName || 'Cividis')
   ,[bottomLeft, bottomRight, topLeft, mixMode, colormapName, bivariate, resolution])
   return (
     <div className="relative">

@@ -340,7 +340,7 @@ export const MetaData = ({ meta, metadata }: Props) => {
         const duplicates = dims.filter((item, index) => dims.indexOf(item) !== index).map(val => dimNames[val]);
         if (duplicates.length) setDuplicateWarning(`${duplicates}`)
         else if(duplicateWarning) setDuplicateWarning(undefined)
-    },[selectionInfo])
+    },[selectionInfo, dimNames])
 
     // --- PLOT FUNCTION --- //
     function handlePlot(){

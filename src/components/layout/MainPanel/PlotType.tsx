@@ -30,8 +30,8 @@ const PlotType = () => {
   const { plotType, setPlotType, setUseOrtho } = usePlotStore(useShallow(s => ({
     plotType: s.plotType, setPlotType: s.setPlotType, setUseOrtho: s.setUseOrtho
   })))
-  const {isFlat, variable, dataShape, is4D} = useGlobalStore(useShallow(s => ({
-    isFlat: s.isFlat, variable: s.variable, dataShape: s.dataShape, is4D: s.is4D
+  const {isFlat, plotOn, dataShape, is4D} = useGlobalStore(useShallow(s => ({
+    isFlat: s.isFlat, plotOn: s.plotOn, dataShape: s.dataShape, is4D: s.is4D
   })))
   const popoverSide = usePanelSide();
   const dataSize = useMemo(()=>{
@@ -45,7 +45,7 @@ const PlotType = () => {
         <PanelButton
           icon={plotIcons[plotType as keyof typeof plotIcons]}
           tooltip="Change plot type"
-          disabled={variable === 'Default'}
+          disabled={!plotOn}
         />
       </PopoverTrigger>
       <PopoverContent

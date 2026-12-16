@@ -90,6 +90,7 @@ export const UnivariateColorbar = ({width, height, tickCount} : UCBProps) =>{
 
     useEffect(()=>{
         const newRange = (newMax - newMin);
+        if (!newRange || !Number.isFinite(newRange)) return;
         const scale = range/newRange;
         const offset = -(newMin - origMin)/newRange
         setCOffset(offset)

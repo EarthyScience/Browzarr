@@ -231,7 +231,7 @@ export const KeyFrames = () => {
                         Frames
                     </Button>
                 </QuickTip>
-                <Input className='w-[60px] h-[32px] no-spinner' id="frames" step={1} value={frames} 
+                <Input type='number' className='w-[60px] h-[32px] no-spinner' id="frames" step={1} value={frames} 
                     onChange={e => parseInt(e.target.value) && setFrames(Math.max(parseInt(e.target.value),2))} 
                 />
             </ButtonGroup>

@@ -24,8 +24,11 @@ async function openNetCDF(source: File | string, fetchOptions?: FetchStoreOption
   });
 }
 
+let latestLoadId = 0;
+
 export async function loadNetCDF(source: File | string, fetchOptions?: FetchStoreOptions | null): Promise<boolean> {
   const { setStatus } = useGlobalStore.getState();
+	const loadId = ++latestLoadId;
   const isURL = typeof source === 'string';
   const fileName = (isURL ? source.split('/').at(-1) : source.name) || 'dataset.nc';
   setStatus('Loading...');
@@ -37,6 +40,10 @@ export async function loadNetCDF(source: File | string, fetchOptions?: FetchStor
       data.getFullMetadata(),
     ]);
 
+		if (loadId !== latestLoadId) {
+			data.close();
+			return false;
+		}
     // Only release the previous file once the new one has opened successfully
     useZarrStore.getState().ncModule?.close();
     useGlobalStore.setState({

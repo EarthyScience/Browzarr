@@ -291,11 +291,13 @@ export function GetCurrentArray(overrideStore?: string, overrideVariable?: strin
   }
 }
 
-function getCacheBase(overrideStore?: string, overrideVariable?: string){
+export function getCacheBase(overrideStore?: string, overrideVariable?: string){
 	const { variable, idx4D, initStore } = useGlobalStore.getState()
-	const { ndSlices } = useZarrStore.getState()
-	const scalarIndices = ndSlices?.length ? ndSlices.filter(s => typeof s === "number").join("_") : (idx4D ?? "")
-	return [overrideStore ?? initStore, overrideVariable ?? variable, scalarIndices].filter(part => part !== "").join("_")
+	const { ndSlices, axisMapping } = useZarrStore.getState()
+	const scalarIndices = (ndSlices ?? []).flatMap((slice, dim) => typeof slice === "number" ? [`${dim}:${slice}`] : [])
+	const mapping = `x${axisMapping.x}y${axisMapping.y}z${axisMapping.z}`
+	const time = idx4D !== undefined && idx4D !== null ? `time${idx4D}` : ""
+	return [overrideStore ?? initStore, overrideVariable ?? variable, ...scalarIndices, mapping, time].filter(part => part !== "").join("_")
 }
 
 export function GetZChunk(zElement: number){
@@ -397,7 +399,7 @@ export function deg2rad(deg: number){
 
 export function normalize(val: number | null | undefined, min:number, max:number){
   if (!val && val !=0) return undefined;
-  return (val-min)/(max-min)
+  return max === min ? 0 : (val-min)/(max-min)
 }
 
 export function denormalize(  norm: number | null | undefined,  min: number,  max: number) {

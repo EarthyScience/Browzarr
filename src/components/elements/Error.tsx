@@ -21,7 +21,7 @@ export const Error = () => {
             <div className='error-message'>
                 {errorList[error as keyof typeof errorList].description}
                 {customError &&
-                <div className='bg-red-50 p-2 mt-2 rounded-md border-solid border-1'>
+                <div className='bg-muted text-foreground p-2 mt-2 rounded-md border-solid border-1'>
                     {customError}
                 </div>
                 }

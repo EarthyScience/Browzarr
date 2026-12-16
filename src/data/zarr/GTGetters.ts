@@ -4,7 +4,7 @@ import { useZarrStore } from "@/stores/ZarrStore";
 import { getBaseImage } from "@/data/geo/baseImage";
 import { FetchStoreOptions } from "@/types/Interfaces";
 import { parseGeoKeys } from "@/data/geo/geoKeyParser";
-import { calculateStrides } from "@/lib/helpers";
+import { calculateStrides, getCacheBase } from "@/lib/helpers";
 import { usePlotStore } from "@/stores/PlotStore";
 import { getPool } from "@/workers/pool";
 import { epsgToProj } from "../geo/epsgToProj";
@@ -92,7 +92,7 @@ export async function getRasterData(overrideVar?: string){
     setArraySize(thisShape.reduce((a, b) => a * b, 1))
     setCurrentChunks({ x: [0, 1], y: [0, 1], z: [0, 1] }) 
 
-    const meta = cache.get(`${initStore}_${variable}_meta`)
+    const meta = cache.get(`${initStore}_${thisVar}_meta`)
     if (meta.epsg){
         const epsg = meta.epsg
         try{
@@ -111,6 +111,6 @@ export async function getRasterData(overrideVar?: string){
         sliceStart: [0, 0, 0],
         complete: true,
     }
-    cache.set(`${initStore}_${thisVar}_chunk_z0_y0_x0`, cacheChunk)
+    cache.set(`${getCacheBase(undefined, thisVar)}_chunk_z0_y0_x0`, cacheChunk)
     return { shape: thisShape, indices: [axisMapping.y, axisMapping.x], scalingFactor: 0, valueScale }
 }

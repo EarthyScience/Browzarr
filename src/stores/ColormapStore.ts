@@ -26,7 +26,7 @@ type StoreState = {
 }
 
 export const useColormapStore = create<StoreState>((set, get) => ({
-    colormapName: "Spectral",
+    colormapName: "Cividis",
     colormap: GetColorMapTexture(),
     flipColormap: false,
     bottomLeft: "#ffffff",

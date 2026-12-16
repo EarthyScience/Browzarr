@@ -8,9 +8,9 @@ import { usePlotStore } from "@/stores/PlotStore";
 import { getValueScales } from "@/hooks";
 
 export async function Analysis(){
-	const { strides, dataShape, plotOn, setIsFlat, setStatus, setMainTextures, setValueScales, setScalingFactors } = useGlobalStore.getState()
+	const { strides, dataShape, plotOn, scalingFactors, setIsFlat, setStatus, setMainTextures, setValueScales, setScalingFactors } = useGlobalStore.getState()
     const { useTwo, variable2, analysisInfo, valueScalesOrig, analysisStore, analysisMode, analysisArray, analysisShape,
-        setValueScalesOrig, setAnalysisArray, setAnalysisMode, setAnalysisShape } = useAnalysisStore.getState()
+        setValueScalesOrig, setUseTwo, setAnalysisArray, setAnalysisMode, setAnalysisShape } = useAnalysisStore.getState()
     const {setPlotType} = usePlotStore.getState();
     const valueScales = getValueScales()
     if (!analysisInfo) return;
@@ -45,14 +45,16 @@ export async function Analysis(){
     const newArray = result.array;
     const thisShape = result.shape
     const newScalingFactor = result.scalingFactor;
-    setScalingFactors([newScalingFactor])
     setAnalysisShape(thisShape);
+    if (thisShape.length < dimInfo.shape.length) setUseTwo(false);
     // --- Value scaling logic --- //
     let minVal, maxVal;
     const needsRescale = ['Deviation', 'Linear', 'Covariance', 'CUMSUM3D'].some(op => operation.includes(op)) ||
         ['Deviation', 'Linear', 'Covariance', 'CUMSUM3D'].some(op => kernelOp?.includes(op))
     ;
     const isCorrelation = operation.includes('Correlation') || kernelOp?.includes('Correlation');
+    // Correlation is unitless. Everything else keeps the load-time scaling
+    setScalingFactors([isCorrelation ? 0 : (scalingFactors[0] ?? 0) + newScalingFactor])
     if (needsRescale) {
         if (!valueScalesOrig) setValueScalesOrig(valueScales);
         [minVal, maxVal] = ArrayMinMax(newArray);
@@ -64,7 +66,7 @@ export async function Analysis(){
     }
     setValueScales([{ minVal, maxVal }]);
     const textureData = new Uint8Array(newArray.length)
-    const range = (maxVal - minVal)
+    const range = (maxVal - minVal) || 1
     for (let i = 0; i < newArray.length; i++){
         const normed = (newArray[i] - minVal) / range;
         if (isNaN(normed)){
@@ -81,7 +83,7 @@ export async function Analysis(){
     }
     const newFlat = thisShape.length == 2
     setIsFlat(newFlat);
-    setPlotType(newFlat ? 'flat' : 'volume' );
     setAnalysisMode(true);
+    setPlotType(newFlat ? 'flat' : 'volume' );
     setStatus(null);
 }

@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import proj4 from 'proj4';
 import { getAxisIndices } from '@/hooks/useAxisIndices';
 import { useZarrStore } from '@/stores/ZarrStore';
-import { getDimAxis, getAxisDimAxis} from '@/hooks';
+import { getDimAxis } from '@/hooks';
 
 export function checkProjString(projString: string){
     const {setError} = useErrorStore.getState()
@@ -56,7 +56,7 @@ export function resetProjection(){
 
 function normalizeArray(array: number[], min?: number, max?: number): number[]{
     const len = array.length;
-    if (!min || !max){
+    if (min === undefined || max === undefined){
         min = Infinity, max = -Infinity;
         for (let i = 0; i < len; i++){
             const v = array[i];
@@ -202,7 +202,7 @@ function createInverseUV(
 
 export function handleIrregularGrid(){
     // This is needed for Sphere and other projections where the grid is not uniform. It creates an array for the ticks and update for sphere
-    const {xArray, yArray} = getAxisDimAxis();
+    const {xArray, yArray} = getDimAxis();
     const {flipY, borderCompatible} = useGlobalStore.getState()
     if (!borderCompatible) return;
     const isRegular = isUniformStep(xArray) && isUniformStep(yArray)
@@ -220,6 +220,8 @@ export function handleIrregularGrid(){
 export function reproject(resolution: number = 256){
     const {nativeCRS, destCRS, plotType, is360Deg, interpPixels} = usePlotStore.getState()
 	const {remapTexture, flipY, borderCompatible } = useGlobalStore.getState()
+    const {xSlice, ySlice} = useZarrStore.getState()
+    usePlotStore.setState({xSlice, ySlice}) // A previous reproject() overwrites these with [0, null]
     let {xArray, yArray} = getDimAxis();
 	const insufficientCRS = !nativeCRS || !destCRS
     if (remapTexture) remapTexture.dispose();
@@ -260,6 +262,7 @@ export function reproject(resolution: number = 256){
     // Get min/max of new CRS for new Axis'
     for (const [x, y] of boundaryPoints) {
         const [px, py] = proj.forward([x, y]);
+        if (!isFinite(px) || !isFinite(py)) continue;
         minX = Math.min(minX, px); maxX = Math.max(maxX, px);
         minY = Math.min(minY, py); maxY = Math.max(maxY, py);
     }    

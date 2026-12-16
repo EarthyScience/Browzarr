@@ -232,7 +232,7 @@ export async function DataProcess(
         const isComp = (val: number) => Math.abs(val) <= 65504;
         if (isComp(minVal) && isComp(maxVal)) results = new Float16Array(float32Arr);
         else {
-            const thisMax = Math.max(Math.abs(minVal), Math.abs(minVal))
+            const thisMax = Math.max(Math.abs(minVal), Math.abs(maxVal))
             const thisScaling = Math.ceil(Math.log10(thisMax / 65504));
             RescaleArray(float32Arr, thisScaling)
             results = new Float16Array(float32Arr);
