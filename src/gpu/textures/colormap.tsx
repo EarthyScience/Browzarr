@@ -113,7 +113,7 @@ export function getColormapGradientCss(name: string): string {
 
 export function GetColorMapTexture(
   texture: THREE.DataTexture | null = null, 
-  palette: string = "Spectral", 
+  palette: string = "Cividis", 
   alpha: number = 1, 
   nan_color: string = "#000000", 
   nan_alpha: number = 0,
