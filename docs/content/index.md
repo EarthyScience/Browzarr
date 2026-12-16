@@ -27,7 +27,7 @@ A powerful framework for visualizing, exploring, and analyzing **Zarr and NetCDF
   ---
   color: neutral
   size: xl
-  to: /getting-started/landing
+  to: /getting-started/introduction
   trailing-icon: i-lucide-plane-landing
   ---
   Get started
@@ -68,6 +68,18 @@ Use Browzarr online with no setup, or run it fully [offline]{.text-primary} via 
   [Online]{.text-primary} — [ No Install ]
   #description
   Open browzarr.io in any browser. Load local or remote Zarr and NetCDF files instantly.
+  :::
+
+  :::u-page-feature
+  ---
+  icon: simple-icons-python
+  to: /pybrowzarr/overview
+  class: "ring-1 ring-gray-200 dark:ring-gray-800 rounded-xl p-4 hover:ring-gray-300 dark:hover:ring-gray-600 transition-all duration-200"
+  ---
+  #title
+  [pyBrowzarr]{.text-primary} — [ Python ]
+  #description
+  `pip install browzarr` then script and launch plots from Python, Jupyter, VS Code or Colab.
   :::
 
   :::u-page-feature

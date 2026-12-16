@@ -113,6 +113,18 @@
   }
 }
 
+.ui-image{
+  height: auto;
+  width: auto;
+  max-width: 100%;
+}
+
+.dark .light-only,
+:root:not(.dark) .dark-only {
+  display: none;
+}
+
 .text-cta {
   @apply bg-linear-to-r from-pink-500 to-yellow-500 text-transparent bg-clip-text font-semibold;
 }
+
