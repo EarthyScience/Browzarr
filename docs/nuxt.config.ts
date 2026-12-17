@@ -9,6 +9,14 @@ export default defineNuxtConfig({
     name: 'Browzarr Documentation'
   },
 
+	app: {
+		baseURL: '/docs/'
+	},
+
+	image: {
+		provider: 'none'
+	},
+
   // Disable server-only modules
   mcp: false,
 
