@@ -3,7 +3,7 @@ export default defineNuxtConfig({
 
   compatibilityDate: '2025-07-18',
 
-  css: ['~/assets/css/main.css'],
+  css: ['~~/assets/css/main.css'],
 
   site: {
     name: 'Browzarr Documentation'
