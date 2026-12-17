@@ -1,0 +1,2 @@
+//# allFunctionsCalledOnLoad
+import{Vn as e,h as t,sr as n,ur as r,xr as i}from"#entry";import{t as a}from"./DNELwBbF.js";var o=t({},[[`render`,function(t,o){return n(),e(a,null,{default:i(()=>[r(t.$slots,`default`)]),_:3})}]]);export{o as default};

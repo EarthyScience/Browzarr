@@ -305,7 +305,7 @@ url = bz.plot(give_url=True)
 print(url)  # https://browzarr.io/latest/?data=...
 ```
 
-Provides a url to the plot that you can open in a browser or share with others.
+Provides a url to the plot that you can open in a browser or share with others. Only works with remote stores
 
 ## Full example
 

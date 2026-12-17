@@ -2,23 +2,25 @@
 
 > Load curated, remote, or local datasets.
 
-Click the `database` icon in the main menu to open the dataset modal. There are three ways to get data into Browzarr.
+Click the <icon name="i-lucide-database">
+
+
+
+</icon>
+
+ icon in the main menu. The popover offers:
+
+- **Explore Datasets** — opens a catalog of curated remote datasets ready to access and browse.
+- **Remote** — a quick URL input for remote datasets. Accepts all formats.
+- **Local** — a quick file picker with a **Zarr / NC/TIFF** switch
 
 ## Curated catalog
 
-The modal ships with a browsable catalog of public datasets, split into two groups:
-
-- **Zarr stores** — e.g. SeasFire Cube, Earth System Data Cube (ESDC), CMIP6 experiments, NASA MUR SST, ARCO-OCEAN
-- **Icechunk stores** — e.g. NOAA HRRR/GFS forecasts, ECMWF AIFS, ERA5 surface reanalysis, Met Office forecasts
-
-Each entry shows a label and a short subtitle. Click one to load its metadata.
+![Remote Data Catalog.](/media/catalog_light.webp)![Remote Data Catalog.](/media/catalog.webp)
 
 ## Remote store by URL
 
-Paste the URL of a Zarr or Icechunk store:
-
-- **Remote Zarr** — a URL pointing at the store root (where `.zmetadata`/`zarr.json` lives), e.g. `https://s3.bgc-jena.mpg.de:9000/misc/seasfire_rechunked.zarr`
-- **Remote Icechunk** — a URL pointing at the Icechunk repository
+For protected Zarr stores, an authentication preset can be chosen: **None**, **Bearer**, **Basic** or **API Key**.
 
 <callout icon="i-lucide-shield-alert">
 
@@ -28,13 +30,17 @@ The store must allow cross-origin requests from the Browzarr origin (**CORS**). 
 
 ## Local data
 
-With the offline (npm / Julia) versions you can open data from your own disk:
+Under **Local**, use the **Zarr / NC/TIFF** switch to open data from your own disk:
 
-- **Local Zarr** — a `.zarr` directory served locally by the Browzarr app
-- **Local NetCDF** — a `.nc` file, decoded in the browser via WebAssembly
+- **Zarr** — select a local `.zarr` folder or equivalent *(folder upload support is absent in older Safari)*
+- **NC/TIFF** — a single NetCDF (`.nc`, `.netcdf`, `.nc3`, `.nc4`) or GeoTIFF (`.tif`, `.tiff`, `.geotiff`, `.gtif`) file
 
 See [Local data](/guides/local-data) for details and layout requirements.
 
 ## What you see after loading
 
-Once a dataset is selected, Browzarr parses the store's metadata and shows the available variables. From there, continue with [Variable selection](/essentials/variable-selection).
+Once a dataset is selected, Browzarr parses the store's metadata and shows the available variables. From there, continue with [Variable selection](/menus/variable-selection).
+
+> **IMAGE PLACEHOLDER: dataset-modal**
+> 
+> *Three-panel figure: the Remote Zarr catalog tab, the Icechunk tab with the Settings section open, and the Local tab.*

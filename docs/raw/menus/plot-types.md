@@ -2,7 +2,7 @@
 
 > Every plot type and its dimension requirements.
 
-Browzarr suggests default plot types based on the dimensions of the selected variable; you can switch types whenever the data allows.
+Open the plot type menu (**Change plot type**) from the main menu. Browzarr picks a default type based on the dimensions of the selected variable; you can switch types whenever the data allows.
 
 <table>
 <thead>
@@ -29,7 +29,7 @@ Browzarr suggests default plot types based on the dimensions of the selected var
   <tr>
     <td>
       <strong>
-        Data cube
+        Volume (data cube)
       </strong>
     </td>
     
@@ -112,23 +112,30 @@ Browzarr suggests default plot types based on the dimensions of the selected var
     </td>
     
     <td>
-      scattered/spatial points
+      <code>
+        (x, y, t)
+      </code>
     </td>
     
     <td>
-      High-density spatial data as 3D points
+      Each value rendered as a 3D point
     </td>
   </tr>
 </tbody>
 </table>
 
+> **IMAGE PLACEHOLDER: plot-type-gallery**
+> 
+> *2x2 grid of the same variable rendered as cube, sphere, flat map and point cloud, each labelled.*
+
 ## Choosing a type
 
 - If your variable has a **time** dimension, any spatial type can be animated
 - Use **cube** to explore the full spatio-temporal structure first, then switch to **sphere**/**flat** for presentation-quality maps
-- **Point cloud** types are best for ungridded or high-density data
 
 ## Limitations
 
+- For 2D (flat) variables only **Sphere** and **Flat map** are offered; **Volume** and **Point cloud** are hidden
+- If the selection exceeds ~30 million values, the point cloud button is highlighted with an **Expect poor performance** warning
 - Sphere/flat projections require regular (or at least resolvable) lat/lon coordinates
-- Very large point clouds benefit from [performance mode](/guides/performance-mode)
+- Very large point clouds benefit from [performance mode](/getting-started/landing#performance-mode)

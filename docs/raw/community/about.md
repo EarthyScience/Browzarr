@@ -6,6 +6,10 @@
 
 Browzarr grew out of tooling developed for the **ESA SeasFire project** and evolved into a general-purpose, browser-native visualization framework for Zarr and NetCDF datasets.
 
+> **IMAGE PLACEHOLDER: funding-logos**
+> 
+> *Row of the AI4PEX, EU and ESA logos from docs/assets/funding/.*
+
 ## Funding
 
 - **AI4PEX** — *Artificial Intelligence and Machine Learning for Enhanced Representation of Processes and Extremes in Earth System Models*, funded by the European Union's Horizon Europe research and innovation programme under grant agreement no. 101137682.

@@ -2,7 +2,7 @@
 
 > Run Browzarr online or offline via npm or Julia.
 
-Browzarr can be used in three ways, depending on how much setup you want and whether you need to work offline.
+Browzarr can be used in four ways, depending on how much setup you want and whether you need to work offline.
 
 ## Online — no install
 
@@ -13,6 +13,22 @@ The quickest way to get started: open [browzarr.io](https://browzarr.io) in a mo
 The online version runs entirely in your browser. Datasets are fetched directly from their (remote) store to your machine — they are not proxied through any server.
 
 </callout>
+
+## Python — pyBrowzarr (offline)
+
+Configure and launch plots from Python, Jupyter, VS Code or Google Colab:
+
+```bash
+pip install browzarr
+```
+
+```python
+from browzarr import Browzarr
+
+Browzarr(dataset="path://some-zarr-store", variable="some_variable").volume().plot()
+```
+
+The `browzarr` command-line launcher is installed too. See the [pyBrowzarr overview](/pybrowzarr/overview) and [quickstart](/pybrowzarr/quickstart).
 
 ## npm (offline)
 
@@ -27,20 +43,6 @@ Then launch:
 ```bash
 browzarr
 ```
-
-On a custom port:
-
-```bash
-browzarr --port 8080
-# or via environment variable (macOS/Linux)
-PORT=8080 browzarr
-# Windows PowerShell
-$env:PORT=8080; browzarr
-# Windows CMD
-set "PORT=8080" && browzarr
-```
-
-By default, Browzarr starts on port `3000`. If that port is already in use, it will automatically try the next available one.
 
 ## Julia — Browzarr.jl (offline)
 
@@ -71,8 +73,7 @@ browzarr(; store="https://s3.bucket.de:67/misc/out.zarr")
 ## Requirements
 
 - A modern browser (see [Browser support](/reference/browser-support))
-- **WebGPU** (optional) — needed for the [analytics](/essentials/analytics) features; everything else works without it
-- For local datasets, use the npm or Julia versions, which can serve files from your disk
+- **WebGPU** (optional) — needed for the [analytics](/menus/analytics) features; everything else works without it
 
 ## Next steps
 

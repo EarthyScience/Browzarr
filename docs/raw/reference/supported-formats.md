@@ -13,7 +13,7 @@ Browzarr reads Zarr stores through [zarrita.js](https://github.com/manzt/zarrita
 
 ### Codecs
 
-Common compressors and filters are supported (e.g. `blosc`, `gzip`, `zlib`, shuffle, `astype`). If a chunk fails to decode, the codec is likely missing — open an issue with the store URL.
+Standard compressors and filters provided by zarrita.js are supported (e.g. `blosc`, `gzip`, `zlib`). Browzarr additionally registers a decode-only `gribberish` codec (`numcodecs.gribberish`), so GRIB2-backed virtual stores (e.g. via Icechunk) can be read. If a chunk fails to decode, the codec is likely missing — open an issue with the store URL.
 
 ## Icechunk
 
@@ -24,10 +24,18 @@ Common compressors and filters are supported (e.g. `blosc`, `gzip`, `zlib`, shuf
 `.nc` files are decoded in-browser with [netcdf4-wasm](https://github.com/EarthyScience/netcdf4-wasm) (WebAssembly):
 
 - NetCDF-3 (classic) and NetCDF-4 (HDF5-based)
-- Chunked (HDF5) files perform best; contiguous large files are slower
+- Chunked (HDF5) files perform best; contiguous large files are slower to process on load
+
+## GeoTIFF
+
+Local GeoTIFF files (`.tif`, `.tiff`, `.geotiff`, `.gtif`) can be opened through the local file picker. `noData` values are masked.
+
+## Data types
+
+Arrays must be `Float16/32/64` or (unsigned) `Int8/16/32`; other types show an *Unsupported Data Type* error.
 
 ## Chunking guidance
 
-- Aim for `1–10 MB` per chunk
-- Align chunks with the slicing pattern you expect (e.g. one time step per chunk for animation)
+- Aim for `10–50 MB` per chunk
+- Align chunks with the slicing pattern you expect (e.g. chunk space dimensions if you want an entire timeseries of a subset)
 - Avoid many tiny chunks — per-request overhead dominates

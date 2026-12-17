@@ -2,32 +2,151 @@
 
 > Powered WebGPU analytics
 
-## Powered WebGPU analytics
+## Analytic Options
 
-Browzarr can run computations directly on the GPU using the **WebGPU** API. This enables on-the-fly analysis of the plotted data without a server.
-
-## Enabling WebGPU
-
-Open the analytics panel from the main menu (`math operations` icon). If your browser supports WebGPU, computations are dispatched to the GPU automatically; otherwise the feature is unavailable.
-
-<callout icon="i-lucide-info">
-
-WebGPU is currently available in Chromium-based browsers (Chrome/Edge) and is rolling out elsewhere. See [Browser support](/reference/browser-support).
-
-</callout>
+> **IMAGE PLACEHOLDER: analytics-panel**
+> 
+> *Screenshot of the analytics panel with a Mean reduction over time selected, next to the resulting 2D map.*
 
 ## Built-in operations
 
-Common operations can be applied to the selected variable — the result is rendered back through the standard colorbar pipeline.
+Choose an **Operation**, an **Axis** to operate along, and click **Execute**. The result is rendered out in the plot.
+
+<table>
+<thead>
+  <tr>
+    <th>
+      Variables
+    </th>
+    
+    <th>
+      Category
+    </th>
+    
+    <th>
+      Operations
+    </th>
+  </tr>
+</thead>
+
+<tbody>
+  <tr>
+    <td>
+      One
+    </td>
+    
+    <td>
+      Dimension Reduction (3D data only)
+    </td>
+    
+    <td>
+      <strong>
+        Mean
+      </strong>
+      
+      , <strong>
+        Min
+      </strong>
+      
+      , <strong>
+        Max
+      </strong>
+      
+      , <strong>
+        Standard Deviation
+      </strong>
+      
+      , <strong>
+        Linear Slope
+      </strong>
+    </td>
+  </tr>
+  
+  <tr>
+    <td>
+      One
+    </td>
+    
+    <td>
+      Keep Dims
+    </td>
+    
+    <td>
+      <strong>
+        Convolution
+      </strong>
+      
+      , <strong>
+        CUMSUM
+      </strong>
+    </td>
+  </tr>
+  
+  <tr>
+    <td>
+      Two
+    </td>
+    
+    <td>
+      Dimension Reduction (3D data only)
+    </td>
+    
+    <td>
+      <strong>
+        Correlation
+      </strong>
+      
+      , <strong>
+        Linear Slope
+      </strong>
+      
+      , <strong>
+        Covariance
+      </strong>
+    </td>
+  </tr>
+  
+  <tr>
+    <td>
+      Two
+    </td>
+    
+    <td>
+      Keep Dims
+    </td>
+    
+    <td>
+      <strong>
+        Convolution
+      </strong>
+    </td>
+  </tr>
+</tbody>
+</table>
+
+For two variables, click **Use Two Variables**  and pick a **Second Variable**.
+
+For **CUMSUM** and **Linear Slope**, the **Rev.** switch reverses the direction of the operation.
+
+### Convolution
+
+Convolution applies a **Kernel Op.** (Mean, Min, Max, Standard Deviation for one variable; Correlation, Linear Slope, Covariance for two) over a moving window. Set the kernel **Size** and **Depth** (odd numbers; Depth only for 3D data). A kernel visualizer shows the neighborhood the kernel covers.
+
+### Chaining operations
+
+After an operation runs, the current variable shows as **Current**, and further operations are applied to the newly generated data (including after reductions along non-time axes, and when going from a 2D result back to a 3D one). The reset icon next to it returns to the original variable.
+
+> **VIDEO PLACEHOLDER: chaining-operations**
+> 
+> *Recording of running Mean over time, then a convolution on the result, then resetting to the original variable.*
 
 ## Custom shaders
 
-For full control, the built-in **shader editor** lets you write custom **WGSL** compute/fragment code:
+For full control, click **Open Shader Editor** to write custom **WGSL** compute code:
 
-- Templates are provided as a starting point
-- A kernel visualizer helps you reason about the neighborhood your kernel operates on
-- Edited shaders can be applied live to the current plot
+- Templates (**Get started with presets**) are provided as a starting point
+- The editor lists the available globals (axis, kernel size/depth, input/output arrays, etc.) with their current values
 
-## Result
-
-Applied operations can be toggled on and off, so you can compare the raw variable with the computed one.
+> **IMAGE PLACEHOLDER: shader-editor**
+> 
+> *Screenshot of the shader editor with a preset loaded, the globals list on the left and the Inject button.*

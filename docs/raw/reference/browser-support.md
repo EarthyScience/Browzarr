@@ -26,13 +26,13 @@ Browzarr targets **evergreen browsers** — keep your browser up to date.
     </td>
     
     <td>
-      WebGL2-capable browser (all modern browsers)
+      WebGPU where available, otherwise WebGL2 fallback
     </td>
   </tr>
   
   <tr>
     <td>
-      <a href="/essentials/analytics">
+      <a href="/menus/analytics">
         Analytics
       </a>
     </td>
@@ -54,9 +54,13 @@ Browzarr targets **evergreen browsers** — keep your browser up to date.
 </tbody>
 </table>
 
+> **IMAGE PLACEHOLDER: webgpu-badge**
+> 
+> *Close-up of the "WebGPU enabled" and "Using WebGL" badges.*
+
 ## WebGPU
 
-WebGPU powers the [analytics](/essentials/analytics) features. Availability:
+Browzarr renders with WebGPU when the browser provides a GPU adapter and falls back to WebGL otherwise; a badge on the start screen shows *WebGPU enabled* or *Using WebGL*. The [analytics](/menus/analytics) features require WebGPU and show a *WebGPU Not Available* message without it. Availability:
 
 - **Chrome / Edge** (desktop): supported since v113
 - **Firefox / Safari**: rolling out; check your browser version
