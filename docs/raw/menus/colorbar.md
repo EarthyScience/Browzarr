@@ -2,7 +2,7 @@
 
 > Control bounds, colormaps and value scaling.
 
-<video src="/media/colorbar_light.webm" className="ui-image,light-only" autoPlay="true" loop="true" muted="true" playsInline="true">
+<video src="/docs/media/colorbar_light.webm" className="ui-image,light-only" autoPlay="true" loop="true" muted="true" playsInline="true">
 
 
 
@@ -10,7 +10,7 @@
 
 
 
-<video src="/media/colorbar.webm" className="ui-image,dark-only" autoPlay="true" loop="true" muted="true" playsInline="true">
+<video src="/docs/media/colorbar.webm" className="ui-image,dark-only" autoPlay="true" loop="true" muted="true" playsInline="true">
 
 
 
@@ -90,7 +90,7 @@ Clicking <icon name="i-ph-swap">
 
 See [Bivariate colormaps](/guides/bivariate-colormaps) for changing the colors.
 
-<video src="/media/bivariate_colormap_light.webm" className="ui-image,light-only" autoPlay="true" loop="true" muted="true" playsInline="true">
+<video src="/docs/media/bivariate_colormap_light.webm" className="ui-image,light-only" autoPlay="true" loop="true" muted="true" playsInline="true">
 
 
 
@@ -98,7 +98,7 @@ See [Bivariate colormaps](/guides/bivariate-colormaps) for changing the colors.
 
 
 
-<video src="/media/bivariate_colormap.webm" className="ui-image,dark-only" autoPlay="true" loop="true" muted="true" playsInline="true">
+<video src="/docs/media/bivariate_colormap.webm" className="ui-image,dark-only" autoPlay="true" loop="true" muted="true" playsInline="true">
 
 
 

@@ -27,7 +27,7 @@ Plot settings are split into [Global settings](#global-settings) and settings sp
 
 A min/max slider that hides values outside the chosen range.
 
-<video src="/media/value_cropping_light.webm" className="ui-image,light-only" autoPlay="true" loop="true" muted="true" playsInline="true">
+<video src="/docs/media/value_cropping_light.webm" className="ui-image,light-only" autoPlay="true" loop="true" muted="true" playsInline="true">
 
 
 
@@ -35,7 +35,7 @@ A min/max slider that hides values outside the chosen range.
 
 
 
-<video src="/media/value_cropping.webm" className="ui-image,dark-only" autoPlay="true" loop="true" muted="true" playsInline="true">
+<video src="/docs/media/value_cropping.webm" className="ui-image,dark-only" autoPlay="true" loop="true" muted="true" playsInline="true">
 
 
 
@@ -261,7 +261,7 @@ The button next to the slider chooses whether the **low** or **high** values are
 
 The power applied to transparency. 1 is linear; higher values squash lower values, lower values bring them out.
 
-<video src="/media/trans_scale.webm" className="ui-image" autoPlay="true" loop="true" muted="true" playsInline="true">
+<video src="/docs/media/trans_scale.webm" className="ui-image" autoPlay="true" loop="true" muted="true" playsInline="true">
 
 
 

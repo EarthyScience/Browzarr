@@ -2,7 +2,7 @@
 
 > User Interface.
 
-<video src="/media/main_light.webm" className="ui-image,light-only" autoPlay="true" loop="true" muted="true" playsInline="true">
+<video src="/docs/media/main_light.webm" className="ui-image,light-only" autoPlay="true" loop="true" muted="true" playsInline="true">
 
 
 
@@ -10,7 +10,7 @@
 
 
 
-<video src="/media/main.webm" className="ui-image,dark-only" autoPlay="true" loop="true" muted="true" playsInline="true">
+<video src="/docs/media/main.webm" className="ui-image,dark-only" autoPlay="true" loop="true" muted="true" playsInline="true">
 
 
 
