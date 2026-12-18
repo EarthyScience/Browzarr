@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react'
+import { useState } from 'react'
 import {
   Select,
   SelectContent,
@@ -8,63 +8,44 @@ import {
 } from '@/components/ui/select';
 import { Slider, Button } from '@/components/ui';
 import { InputSelector } from './InputSelector';
-import { useDimContext } from '../MainPanel/MetaData';
 import { Trash2 } from 'lucide-react';
 import { FaListOl } from "react-icons/fa";
 import { IoMdList, IoMdSwap } from "react-icons/io";
-interface SliderProps {
-    isSlice: boolean;
-    itemIdx: number;
-    removable: boolean;
-    style:{name:string, color:string};
-    updateDimSelection: (dim: string, dimData: Record<string, number>) => void
+export interface DimSelection {
+	dataDim: number;
+	start: number;
+	stop: number;
+	plotted: boolean;
 }
 
-export const AxisSlider = React.memo(({isSlice, itemIdx, removable, style, updateDimSelection} : SliderProps) => {
-    const {dimArrays, dimNames, dimUnits, initOffset, setActiveDims, setDeactiveDims, removeSelectionDim} = useDimContext();
-    const [plotIndex, setPlotIndex] = useState(itemIdx + (isSlice ? initOffset : 0));
-    const array = dimArrays[plotIndex];
-    const maxIndex = array.length-1;
-    const [startIndex, setStartIndex] = useState(0);
-    const [stopIndex, setStopIndex] = useState(maxIndex);
-    const [useRawIndex, setUseRawIndex] = useState(false);
+interface SliderProps {
+	dim: DimSelection;
+	axis?: { name: string; color: string };
+	removable: boolean;
+	dimNames: string[];
+	dimArrays: number[][];
+	dimUnits: string[];
+	onChange: (patch: Partial<DimSelection>) => void;
+}
 
-    const updateDimCount = useCallback(()=>{
-        // Update number of dims and remove current state from selection map
-        const offset = isSlice ? -1 : 1;
-        removeSelectionDim(`${isSlice ? 'plot' : 'collapsed'}_${itemIdx}`)
-        setActiveDims(x => x + offset)
-        setDeactiveDims(x => x - offset)
-    },[setActiveDims, setDeactiveDims])
-
-    const  updateSelection = useCallback((e: number[]) => {
-        setStartIndex(e[0])
-        if (isSlice) setStopIndex(e[1])
-    },[setStartIndex, setStopIndex])
-    useEffect(()=>{
-        const selectionObject = {
-            plotDim: isSlice ? itemIdx : -1,
-            dataDim: plotIndex,
-            start: startIndex,
-            stop: isSlice ? stopIndex : startIndex 
-        }
-        updateDimSelection(`${isSlice ? 'plot' : 'collapsed'}_${itemIdx}`, selectionObject)
-    },[startIndex, stopIndex, plotIndex, itemIdx, updateDimSelection])
-
-    // --- Reset to max when maxIndex changes --- //
-    useEffect(()=>{
-        setStartIndex(0);
-        isSlice && setStopIndex(maxIndex)
-    }, [maxIndex])
-    const updatePlotIndex = useCallback((val: string) => setPlotIndex(dimNames.indexOf(val)), [setPlotIndex])
+export const AxisSlider = ({ dim, axis, removable, dimNames, dimArrays, dimUnits, onChange }: SliderProps) => {
+	const [useRawIndex, setUseRawIndex] = useState(false);
+	const array = dimArrays[dim.dataDim];
+	const maxIndex = array.length - 1;
+	const setStart = (start: number) => onChange(dim.plotted ? { start } : { start, stop: start });
+	const changeDim = (name: string) => {
+		const dataDim = dimNames.indexOf(name);
+		onChange({ dataDim, start: 0, stop: dim.plotted ? dimArrays[dataDim].length - 1 : 0 });
+	};
+	const togglePlotted = () => onChange({ plotted: !dim.plotted, start: 0, stop: dim.plotted ? 0 : maxIndex });
 
     return (
         <div className={`relative border border-l-2 rounded-md px-2 py-1.5 space-y-2 bg-muted/20 transition-colors 
-                        ${isSlice ? 'border-l-[#644FF0]' : 'border-l-teal-700'}`}>
+                        ${dim.plotted ? 'border-l-[#644FF0]' : 'border-l-teal-700'}`}>
             <div className='flex justify-between w-full'>
                 <Select
-                    value={dimNames[plotIndex]}
-                    onValueChange={updatePlotIndex}
+                    value={dimNames[dim.dataDim]}
+                    onValueChange={changeDim}
                 >
                     <SelectTrigger>
                         <SelectValue />
@@ -88,10 +69,10 @@ export const AxisSlider = React.memo(({isSlice, itemIdx, removable, style, updat
                 <div className='flex'>
                     {removable && <Trash2 
                         className="rounded p-0.5 text-muted-foreground/50 hover:text-destructive hover:bg-destructive/10 transition-colors cursor-pointer"
-                        onClick={updateDimCount}
+                        onClick={togglePlotted}
                     />}
-                    {isSlice && <span className={`text-xs font-bold px-2 py-1 h-6 flex items-center border rounded-md ${style.color}`}>
-                    {style.name}
+                    {axis && <span className={`text-xs font-bold px-2 py-1 h-6 flex items-center border rounded-md ${axis.color}`}>
+                    {axis.name}
                     </span>}
                 </div>
             </div>
@@ -101,16 +82,16 @@ export const AxisSlider = React.memo(({isSlice, itemIdx, removable, style, updat
                     min={0}
                     max={maxIndex}
                     step={1}
-                    value={isSlice ? [startIndex, stopIndex] : [startIndex]}
-                    onValueChange={updateSelection}
+                    value={dim.plotted ? [dim.start, dim.stop] : [dim.start]}
+                    onValueChange={([start, stop = start]) => onChange({ start, stop })}
                     className="w-full cursor-pointer [&_[data-slot=slider-track]]:h-0.5 [&_[data-slot=slider-thumb]]:h-3 [&_[data-slot=slider-thumb]]:w-3"
                 />
             </div>
-            <div className={`flex w-full items-center ${isSlice ? "justify-between" : "justify-around"} gap-2`}>
-                <InputSelector array={array as number[]} idx={startIndex} units={dimUnits[plotIndex]??''} useRaw={useRawIndex} setIdx={setStartIndex} />
-                {isSlice && <InputSelector array={array as number[]} idx={stopIndex} units={dimUnits[plotIndex]??''} useRaw={useRawIndex} setIdx={setStopIndex} />}
+            <div className={`flex w-full items-center ${dim.plotted ? "justify-between" : "justify-around"} gap-2`}>
+                <InputSelector array={array} idx={dim.start} units={dimUnits[dim.dataDim] ?? ''} useRaw={useRawIndex} setIdx={setStart} />
+                {dim.plotted && <InputSelector array={array} idx={dim.stop} units={dimUnits[dim.dataDim] ?? ''} useRaw={useRawIndex} setIdx={stop => onChange({ stop })} />}
             </div>
         </div>
     )
-})
+}
 

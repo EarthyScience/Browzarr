@@ -309,6 +309,7 @@ const Variables = () => {
           >
             {metadata && meta && (
               <MetaData
+                key={meta.name}
                 meta={meta}
                 metadata={metadata}
               />
@@ -324,6 +325,7 @@ const Variables = () => {
             <div className="-mt-4">
               {meta && metadata && (
                 <MetaData
+                  key={meta.name}
                   meta={meta}
                   metadata={metadata}
                 />
