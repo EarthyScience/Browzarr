@@ -19,7 +19,7 @@ function PlotPoints({ points, tsID, instanceVals, pointSetters, scalers }: { poi
   const lastID = useRef<number | null>(null);
   const [_reRender,setreRender] = useState<boolean>(false);
   const {setPointID, setPointLoc,setShowPointInfo} = pointSetters;
-  const [zoom,setZoom] = useState<number>(1);
+  const zoomRef = useRef<number>(1);
   const {pointColor, pointSize, useCustomPointColor} = useGraphStore(useShallow(s => s))
   const {xScale, yScale} = scalers;
   const {timeSeries} = useGlobalStore(useShallow(s => s))
@@ -33,10 +33,10 @@ function PlotPoints({ points, tsID, instanceVals, pointSetters, scalers }: { poi
   const material = useMemo(()=> new THREE.MeshBasicMaterial({color: new THREE.Color()
       .setRGB(r*colorScaler, g*colorScaler, b*colorScaler).convertSRGBToLinear()}),[pointColor, useCustomPointColor, timeSeries, colorScaler])  // It was converting to sRGB colorspace while the line shader uses linear
 
-  useEffect(() => {
+  const updateMatrices = () => {
     if (!ref.current) return
     const dummy = new THREE.Object3D()
-    const s = pointSize / zoom
+    const s = pointSize / zoomRef.current
 
     for (let i = 0; i < count; i++) {
       const [x, y, z] = points[i].toArray()
@@ -52,15 +52,18 @@ function PlotPoints({ points, tsID, instanceVals, pointSetters, scalers }: { poi
 
     ref.current.instanceMatrix.needsUpdate = true
     ref.current.computeBoundingSphere()
-  }, [points, instanceVals, valueRange, count, zoom, xScale, yScale, pointSize, geometry, material])
+  }
+  useEffect(updateMatrices, [points, instanceVals, valueRange, count, xScale, yScale, pointSize, geometry, material])
 
   useFrame(({camera})=>{
-    if (camera.zoom !== zoom){
-      setZoom(camera.zoom)
+    if (camera.zoom !== zoomRef.current){
+      zoomRef.current = camera.zoom
+      updateMatrices()
     }
   })
 
   function scalePoint(e: any) {
+    const zoom = zoomRef.current
     if (ref.current) {
       const thisID = e.instanceId;
       const dummy = new THREE.Object3D();
@@ -92,6 +95,7 @@ function PlotPoints({ points, tsID, instanceVals, pointSetters, scalers }: { poi
 
   function restorePoint(e: any){
     const exitID = e.instanceId;
+    const zoom = zoomRef.current
     if (ref.current){
       const dummy = new THREE.Object3D();
       const matrix = new THREE.Matrix4()

@@ -18,16 +18,21 @@ interface FixedTicksProps {
   xScale:number,
 }
 
-// Shared <line> renderer: dashed for grid lines, solid for tick marks
+// Unit-length lines scaled by their parent group, so buffers aren't rebuilt every camera move
+const VERTICAL = new Float32Array([0, .5, 0, 0, -.5, 0])
+const HORIZONTAL = new Float32Array([.5, 0, 0, -.5, 0, 0])
+const TICK_DOWN = new Float32Array([0, 0, 0, 0, -1, 0])
+const TICK_LEFT = new Float32Array([0, 0, 0, -1, 0, 0])
+
 function PlotLine({ points, dashed, colorTicks, gridOpacity }: {
-  points: number[], dashed?: boolean, colorTicks: string, gridOpacity: number,
+  points: Float32Array, dashed?: boolean, colorTicks: string, gridOpacity: number,
 }) {
   return (
     <line>
       <bufferGeometry>
         <float32BufferAttribute
           attach="attributes-position"
-          args={[new Float32Array(points), 3]}
+          args={[points, 3]}
         />
       </bufferGeometry>
       {dashed
@@ -115,11 +120,13 @@ export function FixedTicks({
             const normX = x/(viewWidth*xScale)+.5; // invert the data transform
             return (
               <Fragment key={`xtick-${i}`}>
-                <group position={[x, cam.y, 0]}>
-                  <PlotLine points={[0, worldHeight/2, 0, 0, -worldHeight/2, 0]} dashed colorTicks={colorTicks} gridOpacity={gridOpacity} />
+                <group position={[x, cam.y, 0]} scale={[1, worldHeight, 1]}>
+                  <PlotLine points={VERTICAL} dashed colorTicks={colorTicks} gridOpacity={gridOpacity} />
                 </group>
                 <group position={[x, cam.y + worldHeight/2, 0]}>
-                  <PlotLine points={[0, 0, 0, 0, -tickLen, 0]} colorTicks={colorTicks} gridOpacity={gridOpacity} />
+                  <group scale={[1, tickLen, 1]}>
+                    <PlotLine points={TICK_DOWN} colorTicks={colorTicks} gridOpacity={gridOpacity} />
+                  </group>
                   <CanvasText
                     position={[0, -0.75*tickLen, 0]}
                     fontSize={labelFont}
@@ -141,11 +148,13 @@ export function FixedTicks({
             const normY = y/(viewHeight*yScale)+.5; // invert the data transform
             return (
               <Fragment key={`ytick-${i}`}>
-                <group position={[cam.x, y, 0]}>
-                  <PlotLine points={[worldWidth/2, 0, 0, -worldWidth/2, 0, 0]} dashed colorTicks={colorTicks} gridOpacity={gridOpacity} />
+                <group position={[cam.x, y, 0]} scale={[worldWidth, 1, 1]}>
+                  <PlotLine points={HORIZONTAL} dashed colorTicks={colorTicks} gridOpacity={gridOpacity} />
                 </group>
                 <group position={[cam.x + worldWidth/2, y, 0]}>
-                  <PlotLine points={[0, 0, 0, -tickLen, 0, 0]} colorTicks={colorTicks} gridOpacity={gridOpacity} />
+                  <group scale={[tickLen, 1, 1]}>
+                    <PlotLine points={TICK_LEFT} colorTicks={colorTicks} gridOpacity={gridOpacity} />
+                  </group>
                   <CanvasText
                     position={[-2*tickLen, 0, 0]}
                     fontSize={labelFont}
