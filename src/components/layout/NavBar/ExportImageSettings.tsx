@@ -1,11 +1,9 @@
 "use client";
 import React, {useEffect, useState} from 'react'
-import { ChevronRight } from 'lucide-react'
 import { IoImage } from "react-icons/io5";
 import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover"
-import { Input, Hider, Button, Switcher, QuickTip, useCSSVariable } from "@/components/ui";
+import { Input, Hider, Button, Switcher, QuickTip } from "@/components/ui";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import * as THREE from 'three';
 import { useImageExportStore } from '@/stores/ImageExportStore';
 import { useGlobalStore } from '@/stores/GlobalStore';
 import { usePlotStore } from '@/stores/PlotStore';
@@ -20,7 +18,7 @@ import {
 } from "@/components/ui/select"
 import { BsBoxArrowRight } from "react-icons/bs";
 import { FaLongArrowAltRight } from "react-icons/fa";
-import { FieldLabel, CollapsibleSection, Group, Field, SwitchField, ColorField } from '@/components/widgets/SettingFields';
+import { FieldLabel, CollapsibleSection, Group, Field, SwitchField } from '@/components/widgets/SettingFields';
 import LayoutEditor from './LayoutEditor';
 
 const capitalize = (str: string) => str.charAt(0).toUpperCase() + str.slice(1);
@@ -43,11 +41,9 @@ const ExportImageSettings = () => {
         setHideAxis, setHideAxisControls, setMainTitle, setCbarLabels, setAnimate,
         setFrames, setFrameRate, setTimeRate, setOrbit, setUseTime, setLoopTime, setKeyFrameEditor,
         setCbarUnits, setPreview, setPreviewExtent, setOrbitDeg,
-		textStyle, setTextStyle, PreviewImg, previewUrl, setPreviewUrl
+		PreviewImg, previewUrl, setPreviewUrl
     } = useImageExportStore(useShallow(s => s))
-	const [showTextStyle, setShowTextStyle] = useState(false)
 	const [showLayout, setShowLayout] = useState(false)
-	const themeTextHex = '#' + new THREE.Color(useCSSVariable('--text-plot', '#ffffff')).getHexString()
 
     const {plotType, zSlice} = usePlotStore(useShallow(s => ({ plotType: s.plotType, zSlice: s.zSlice })))
     const {variable, variable2, dimArrays, bivariate, units} = useGlobalStore(useShallow(s => ({
@@ -79,9 +75,6 @@ const ExportImageSettings = () => {
         setCbarUnits(newUnits)
     }
 	const prepareExport = () => { setPreviewExtent(false); setHideAxisControls(true); setHideAxis(!includeAxis) }
-	const sizeInput = (id: string, key: 'titleSize' | 'labelSize' | 'tickSize') => (
-		<Input className='h-7' id={id} type='number' min={1} step={1} value={textStyle[key]} onChange={e => setTextStyle({[key]: parseInt(e.target.value) || 1})} />
-	)
 
     return (
         <Popover>
@@ -189,30 +182,6 @@ const ExportImageSettings = () => {
                                 </Field>
                             </Group>
                         </Hider>
-                        <Popover open={showTextStyle} onOpenChange={setShowTextStyle}>
-                            <PopoverTrigger asChild>
-                                <div className='flex items-center justify-between mb-2'>
-                                <Button variant='secondary' className="flex items-center flex-grow justify-center gap-2 p-1 h-auto border-solid border-gray border-[1px]">
-                                    Text Styling
-                                </Button>
-                                <ChevronRight className={`h-4 w-4 transition-transform duration-200 ${showTextStyle ? '' : 'rotate-180'}`} />
-                                </div>
-                            </PopoverTrigger>
-                            <PopoverContent side='right' className='w-[220px] select-none' onOpenAutoFocus={e => e.preventDefault()}>
-                                    <p className='font-semibold'>Title</p>
-                                    <Field label='Size' htmlFor='title-size'>{sizeInput('title-size', 'titleSize')}</Field>
-                                    <ColorField label='Color' defaultValue={textStyle.titleColor ?? themeTextHex} onChange={e => setTextStyle({titleColor: e.target.value})} />
-                                    <Hider show={includeColorbar}>
-                                        <div className='pt-3' />
-                                        <p className='font-semibold'>Colorbar</p>
-                                        <Group>
-                                            <Field label='Label size' htmlFor='label-size'>{sizeInput('label-size', 'labelSize')}</Field>
-                                            <Field label='Tick size' htmlFor='tick-size'>{sizeInput('tick-size', 'tickSize')}</Field>
-                                            <ColorField label='Text color' defaultValue={textStyle.cbarColor ?? themeTextHex} onChange={e => setTextStyle({cbarColor: e.target.value})} />
-                                        </Group>
-                                    </Hider>
-                            </PopoverContent>
-                        </Popover>
                     </CollapsibleSection>
 
 				

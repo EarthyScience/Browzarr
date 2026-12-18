@@ -7,6 +7,7 @@ import { useGlobalStore } from '@/stores/GlobalStore';
 import { useShallow } from 'zustand/shallow';
 import { GetCbarGeometry, GetTitleGeometry } from '@/components/elements/ExportCanvas';
 import { FaRotateLeft } from "react-icons/fa6";
+import {TextStyleSettings} from './TextStyleSettings';
 
 type Box = { left: number, top: number, width: number, height: number }
 type Commit = (dx: number, dy: number, scale: number) => void
@@ -53,13 +54,15 @@ const DragBox = ({box, imageSize, displayScale, origin, onCommit}: {box: Box, im
 }
 
 const LayoutEditor = ({open, onOpenChange, refresh}: {open: boolean, onOpenChange: (open: boolean) => void, refresh: () => void}) => {
-	const {previewUrl, mainTitle, includeColorbar, cbarLoc, textStyle, titlePos, titleScale, cbarPos, cbarScale, setLayout, setCbarLoc} = useImageExportStore(useShallow(s => s))
+	const {previewUrl, mainTitle, includeColorbar, cbarLoc, textStyle, cbarLabels, cbarUnits, cbarNum, titlePos, titleScale, cbarPos, cbarScale, setLayout, setCbarLoc} = useImageExportStore(useShallow(s => s))
 	const bivariate = useGlobalStore(s => s.bivariate)
 	const imageRef = useRef<HTMLImageElement>(null)
 	const [imageSize, setImageSize] = useState<[number, number] | null>(null)
 	const [displayScale, setDisplayScale] = useState(1)
 
-	useEffect(() => { if (open) refresh() }, [open])
+	const initialCbarLoc = useRef(cbarLoc)
+	useEffect(() => { if (open) initialCbarLoc.current = useImageExportStore.getState().cbarLoc }, [open])
+	useEffect(() => { if (open) refresh() }, [open, textStyle, mainTitle, includeColorbar, cbarLabels, cbarUnits, cbarNum])
 
 	const onImageLoad = () => {
 		const image = imageRef.current
@@ -92,16 +95,19 @@ const LayoutEditor = ({open, onOpenChange, refresh}: {open: boolean, onOpenChang
 				<DialogHeader>
 					<DialogTitle>Layout editor</DialogTitle>
 				</DialogHeader>
-				<div className='relative inline-block'>
-					{previewUrl && <img ref={imageRef} src={previewUrl} alt='Layout preview' className='max-h-[75vh] w-auto' draggable={false} onLoad={onImageLoad} />}
-					{imageSize && titleBox &&
-						<DragBox box={titleBox} imageSize={imageSize} displayScale={displayScale} origin='left center'
-							onCommit={(dx, dy, scale) => update({titlePos: anchor(titleBox.left, titleBox.top + titleBox.height / 2, dx, dy), titleScale: (titleScale ?? 1) * scale})} />
-					}
-					{imageSize && cbarBox &&
-						<DragBox box={cbarBox} imageSize={imageSize} displayScale={displayScale} origin='top left'
-							onCommit={(dx, dy, scale) => update({cbarPos: anchor(cbarBox.left, cbarBox.top, dx, dy), cbarScale: (cbarScale ?? 1) * scale})} />
-					}
+				<div className='flex gap-4 items-start'>
+					<div className='relative inline-block'>
+						{previewUrl && <img ref={imageRef} src={previewUrl} alt='Layout preview' className='max-h-[75vh] w-auto' draggable={false} onLoad={onImageLoad} />}
+						{imageSize && titleBox &&
+							<DragBox box={titleBox} imageSize={imageSize} displayScale={displayScale} origin='left center'
+								onCommit={(dx, dy, scale) => update({titlePos: anchor(titleBox.left, titleBox.top + titleBox.height / 2, dx, dy), titleScale: (titleScale ?? 1) * scale})} />
+						}
+						{imageSize && cbarBox &&
+							<DragBox box={cbarBox} imageSize={imageSize} displayScale={displayScale} origin='top left'
+								onCommit={(dx, dy, scale) => update({cbarPos: anchor(cbarBox.left, cbarBox.top, dx, dy), cbarScale: (cbarScale ?? 1) * scale})} />
+						}
+					</div>
+					<TextStyleSettings />
 				</div>
 				<div className='flex gap-2 justify-end'>
 					{!bivariate && includeColorbar &&
@@ -110,7 +116,7 @@ const LayoutEditor = ({open, onOpenChange, refresh}: {open: boolean, onOpenChang
 							<FaRotateLeft />
 						</Button>
 					}
-					<Button variant='outline' className='cursor-pointer' onClick={() => update({titlePos: undefined, titleScale: undefined, cbarPos: undefined, cbarScale: undefined})}>
+					<Button variant='outline' className='cursor-pointer' onClick={() => { setCbarLoc(initialCbarLoc.current); update({titlePos: undefined, titleScale: undefined, cbarPos: undefined, cbarScale: undefined}) }}>
 						Reset
 					</Button>
 				</div>
