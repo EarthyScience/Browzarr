@@ -54,7 +54,9 @@ export const SetKeyFrame = (frame: number) =>{
 }
 
 export const KeyFrames = () => {
-    const {animProg, setAnimProg} = usePlotStore(useShallow(s => s))
+    const {animProg, setAnimProg} = usePlotStore(useShallow(s =>({
+        animProg: s.animProg, setAnimProg: s.setAnimProg
+    })))
     const [showHelper, setShowHelper] = useState(false)
     const [showTracks, setShowTracks] = useState(false)
     const {keyFrames, frames, useTime, frameRate, timeRate, orbit, currentFrame, previewKeyFrames, 

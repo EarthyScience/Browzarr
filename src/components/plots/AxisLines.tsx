@@ -31,9 +31,14 @@ const AXIS_CONSTANTS = {
 };
 
 const CubeAxis = ({flipX, flipY, flipDown}: {flipX: boolean, flipY: boolean, flipDown: boolean}) =>{
-  const {axisDimArrays, axisDimNames, axisDimUnits, dataShape, shape} = useGlobalStore(useShallow(s => s))
-  const revY = useGlobalStore(useShallow(s => s.flipY))
-  const {xRange, yRange, zRange, plotType, timeScale, animProg, zSlice, ySlice, xSlice, coarsen} = usePlotStore(useShallow(s => s))
+  const {axisDimArrays, axisDimNames, axisDimUnits, dataShape, shape, revY} = useGlobalStore(useShallow(s => ({
+    axisDimArrays: s.axisDimArrays, axisDimNames: s.axisDimNames, axisDimUnits: s.axisDimUnits, dataShape: s.dataShape, shape: s.shape,
+    revY: s.flipY
+  })))
+  const {xRange, yRange, zRange, plotType, timeScale, animProg, zSlice, ySlice, xSlice, coarsen} = usePlotStore(useShallow(s => ({
+    xRange: s.xRange, yRange: s.yRange, zRange: s.zRange, plotType: s.plotType, timeScale: s.timeScale,
+    animProg: s.animProg, zSlice: s.zSlice, ySlice: s.ySlice, xSlice: s.xSlice, coarsen: s.coarsen
+  })))
   const {hideAxis, hideAxisControls} = useImageExportStore(useShallow(s => s))
   const {xIdx, yIdx, zIdx} = useAxisIndices()
   const dimSlices = useMemo(()=> {
@@ -353,8 +358,12 @@ const FLAT_AXIS_CONSTANTS = {
 };
 
 const FlatAxis = () =>{
-  const {axisDimArrays, axisDimNames, axisDimUnits} = useGlobalStore(useShallow(s => s))
-  const {plotType, rotateFlat} = usePlotStore(useShallow(s => s))
+  const {axisDimArrays, axisDimNames, axisDimUnits} = useGlobalStore(useShallow(s => ({
+    axisDimArrays: s.axisDimArrays, axisDimNames: s.axisDimNames, axisDimUnits: s.axisDimUnits
+  })))
+  const {plotType, rotateFlat} = usePlotStore(useShallow(s => ({
+    plotType: s.plotType, rotateFlat: s.rotateFlat
+  })))
   const {hideAxis, hideAxisControls} = useImageExportStore(useShallow(s => s))
   const {analysisMode, analysisDim:axis} = useAnalysisStore(useShallow(s => s))
 
@@ -581,8 +590,8 @@ export const AxisLines = () => {
   const [flipY, setFlipY] = useState<boolean>(false)
   const [flipDown, setFlipDown] = useState<boolean>(false)
 
-  const {isFlat} = useGlobalStore(useShallow(s => s))
-  const {plotType} = usePlotStore(useShallow(s => s))
+  const isFlat = useGlobalStore(s => s.isFlat)
+  const plotType = usePlotStore(s => s.plotType)
   useFrame(({camera})=>{
       const shouldFlipX = Math.abs(camera.rotation.z) > Math.PI / 2
       if (flipX !== shouldFlipX) {

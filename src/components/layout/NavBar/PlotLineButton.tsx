@@ -10,7 +10,10 @@ import { useGlobalStore } from '@/stores/GlobalStore';
 import { QuickTip } from '@/components/widgets/QuickTip';
 
 const PlotLineButton = () => {
-    const {selectTS, resetAnim, displaceFaces, plotType, setSelectTS, setResetAnim} = usePlotStore(useShallow(s => s))
+    const {selectTS, resetAnim, displaceFaces, plotType, setSelectTS, setResetAnim} = usePlotStore(useShallow(s => ({
+      selectTS: s.selectTS, resetAnim: s.resetAnim, displaceFaces: s.displaceFaces, plotType: s.plotType,
+      setSelectTS: s.setSelectTS, setResetAnim: s.setResetAnim
+    })))
     const isFlat = useGlobalStore(s => s.isFlat)
     const instanced = ['sphere','flatMap'].includes(plotType) && displaceFaces
     const exception = instanced || isFlat

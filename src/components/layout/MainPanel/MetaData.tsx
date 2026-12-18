@@ -7,6 +7,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { SliderThumbs } from "@/components/widgets/SliderThumbs";
 import { clearProjectionData } from '@/gpu/textures/ProjectionTexture';
 import { useIsMobile } from '@/hooks';
+import { getCacheBase } from '@/lib/helpers';
 import { useAnalysisStore } from '@/stores/AnalysisStore';
 import { useCacheStore } from "@/stores/CacheStore";
 import { useColormapStore } from '@/stores/ColormapStore';
@@ -129,7 +130,6 @@ function useSizeData(
     }, [currentSize]);
 
     const smallCache = cachedSize > cacheSize;
-    let cacheBase = `${initStore}_${meta.name}`;
 
     const cachedChunks = useMemo(() => {
         let newCachedChunks: string | null = null;
@@ -147,6 +147,8 @@ function useSizeData(
                 }
             })
             const [zDim, yDim, xDim] = slices;
+            const cacheBase = getCacheBase();
+            const variable2Base = variable2 ? getCacheBase(undefined, variable2) : null;
             let accum = 0;
             let total = 0;
             for (let z = zDim.start; z < zDim.end; z++) {
@@ -154,8 +156,9 @@ function useSizeData(
                     for (let x = xDim.start; x < xDim.end; x++) {
                         if (isBivariate) total = total + 2;
                         else total++;
-                        if (cache.get(`${cacheBase}_chunk_z${z}_y${y}_x${x}`)?.complete) accum++;
-                        if (variable2 && cache.get(`${initStore}_${variable2}_chunk_z${z}_y${y}_x${x}`)?.complete) accum++
+                        const suffix = `_chunk_z${z}_y${y}_x${x}`;
+                        if (cache.get(cacheBase + suffix)?.complete) accum++;
+                        if (variable2Base && cache.get(variable2Base + suffix)?.complete) accum++
                     }
                 }
             }

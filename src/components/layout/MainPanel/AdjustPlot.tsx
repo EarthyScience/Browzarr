@@ -93,7 +93,12 @@ const BivariateSelector = () => {
 
 const VolumeOptions = () => {
     const { useRayMarch, volumeMode, quality, transparency, vTransferRange, vTransferScale, interpPixels, revTransparency,
-        setQuality, setUseRayMarch, setVolumeMode, setTransparency, setVTransferRange, setVTransferScale, setRevTransparency} = usePlotStore(useShallow(s => s))
+        setQuality, setUseRayMarch, setVolumeMode, setTransparency, setVTransferRange, setVTransferScale, setRevTransparency} = usePlotStore(useShallow(s => ({
+            useRayMarch: s.useRayMarch, volumeMode: s.volumeMode, quality: s.quality, transparency: s.transparency,
+            vTransferRange: s.vTransferRange, vTransferScale: s.vTransferScale, interpPixels: s.interpPixels, revTransparency: s.revTransparency,
+            setQuality: s.setQuality, setUseRayMarch: s.setUseRayMarch, setVolumeMode: s.setVolumeMode, setTransparency: s.setTransparency,
+            setVTransferRange: s.setVTransferRange, setVTransferScale: s.setVTransferScale, setRevTransparency: s.setRevTransparency
+        })))
     useEffect(()=>{
         if (!useRayMarch && interpPixels) setUseRayMarch(true)
     }, [interpPixels, useRayMarch])
@@ -176,7 +181,10 @@ const VolumeOptions = () => {
 
 const PointOptions = () => {
     const {scalePoints, scaleIntensity, pointSize, timeScale,
-        setPointSize, setScaleIntensity, setScalePoints, setTimeScale} = usePlotStore(useShallow(s => s))
+        setPointSize, setScaleIntensity, setScalePoints, setTimeScale} = usePlotStore(useShallow(s => ({
+            scalePoints: s.scalePoints, scaleIntensity: s.scaleIntensity, pointSize: s.pointSize, timeScale: s.timeScale,
+            setPointSize: s.setPointSize, setScaleIntensity: s.setScaleIntensity, setScalePoints: s.setScalePoints, setTimeScale: s.setTimeScale
+        })))
 
     return (
         <>
@@ -220,7 +228,10 @@ const PointOptions = () => {
 
 const FlatOptions = () => {
     const {displacement, displaceFaces, offsetNegatives, rotateFlat,
-        setDisplacement, setDisplaceFaces, setOffsetNegatives, setResetCamera} = usePlotStore(useShallow(s => s))
+        setDisplacement, setDisplaceFaces, setOffsetNegatives, setResetCamera} = usePlotStore(useShallow(s => ({
+            displacement: s.displacement, displaceFaces: s.displaceFaces, offsetNegatives: s.offsetNegatives, rotateFlat: s.rotateFlat,
+            setDisplacement: s.setDisplacement, setDisplaceFaces: s.setDisplaceFaces, setOffsetNegatives: s.setOffsetNegatives, setResetCamera: s.setResetCamera
+        })))
     return (
         <>
             <Switcher
@@ -253,7 +264,10 @@ const FlatOptions = () => {
 
 const SphereOptions = () => {
     const {sphereResolution, displacement, displaceFaces, offsetNegatives,
-        setSphereResolution, setDisplacement, setDisplaceFaces, setOffsetNegatives} = usePlotStore(useShallow(s => s))
+        setSphereResolution, setDisplacement, setDisplaceFaces, setOffsetNegatives} = usePlotStore(useShallow(s => ({
+            sphereResolution: s.sphereResolution, displacement: s.displacement, displaceFaces: s.displaceFaces, offsetNegatives: s.offsetNegatives,
+            setSphereResolution: s.setSphereResolution, setDisplacement: s.setDisplacement, setDisplaceFaces: s.setDisplaceFaces, setOffsetNegatives: s.setOffsetNegatives
+        })))
     const maxSurfaceDisp = 2;
     const maxFaceDisplacement = 15*maxSurfaceDisp;
 
@@ -301,7 +315,11 @@ const NumberField = ({label, value, onChange} : {label: string, value: number, o
 
 const SpatialExtent = () => {
     const {lonExtent, latExtent, lonResolution, latResolution, originalExtent,
-        setLonExtent, setLatExtent, setLonResolution, setLatResolution} = usePlotStore(useShallow(s => s))
+        setLonExtent, setLatExtent, setLonResolution, setLatResolution} = usePlotStore(useShallow(s => ({
+            lonExtent: s.lonExtent, latExtent: s.latExtent, lonResolution: s.lonResolution, latResolution: s.latResolution, 
+            originalExtent: s.originalExtent, 
+            setLonExtent: s.setLonExtent, setLatExtent: s.setLatExtent, setLonResolution: s.setLonResolution, setLatResolution: s.setLatResolution
+        })))
     const isOriginal = originalExtent.slice(0,2).every((val, idx) => val == lonExtent[idx]) &&
         originalExtent.slice(2).every((val, idx) => val == latExtent[idx])
     return (
@@ -332,7 +350,13 @@ const SpatialExtent = () => {
 
 const GlobalOptions = () => {
     const {valueRange, showBorders, borderWidth, borderColor, nanColor, nanTransparency, plotType, interpPixels, useBorderTexture, cScale, cOffset,
-        setValueRange, setShowBorders, setBorderColor, setNanColor, setNanTransparency, setInterpPixels} = usePlotStore(useShallow(s => s))
+        setValueRange, setShowBorders, setBorderColor, setNanColor, setNanTransparency, setInterpPixels} = usePlotStore(useShallow(s => ({
+            valueRange: s.valueRange, showBorders: s.showBorders, borderWidth: s.borderWidth, borderColor: s.borderColor,
+            nanColor: s.nanColor, nanTransparency: s.nanTransparency, plotType: s.plotType, interpPixels: s.interpPixels,
+            useBorderTexture: s.useBorderTexture, cScale: s.cScale, cOffset: s.cOffset,
+            setValueRange: s.setValueRange, setShowBorders: s.setShowBorders, setBorderColor: s.setBorderColor,
+            setNanColor: s.setNanColor, setNanTransparency: s.setNanTransparency, setInterpPixels: s.setInterpPixels
+        })))
     const {analysisMode, analysisDim:axis} = useAnalysisStore(useShallow(s => s))
     const borderCompatible = useGlobalStore(s => s.borderCompatible)
     const isPC = plotType == 'point-cloud'

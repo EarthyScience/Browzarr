@@ -10,7 +10,9 @@ import { ColumnMeshes } from './TransectMeshes';
 import { UVCube } from './UVCube';
 
 const MappingCube = () =>{
-  const {dataShape, shape} = useGlobalStore(useShallow(s => s))
+  const {dataShape, shape} = useGlobalStore(useShallow(s => ({
+    dataShape: s.dataShape, shape: s.shape
+  })))
   const timeScale = usePlotStore(s => s.timeScale)
   const globalScale = dataShape[2]/100
   const offset = 1/100; //I don't really understand that. But the cube is off by one pixel in each dimension

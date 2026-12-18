@@ -60,7 +60,9 @@ function PointInfo({pointID,pointLoc,showPointInfo, plotUnits}:pointInfo){
 }
 
 function PointCoords({open, height} : {open:boolean, height:number}){
-  const {dimCoords, timeSeries, setDimCoords, setTimeSeries} = useGlobalStore(useShallow(s => s))
+  const {dimCoords, timeSeries, setDimCoords, setTimeSeries} = useGlobalStore(useShallow(s => ({
+    dimCoords: s.dimCoords, timeSeries: s.timeSeries, setDimCoords: s.setDimCoords, setTimeSeries: s.setTimeSeries
+  })))
   const [moving,setMoving] = useState<boolean>(false)
   const initialMouse = useRef<number[]>([0,Math.round(window.innerHeight*0.255)])
   const initialDiv = useRef<number[]>([0,Math.round(window.innerHeight*0.255)])
@@ -153,7 +155,9 @@ export function PlotArea() {
   const [pointLoc, setPointLoc] = useState<number[]>([0,0])
   const [showPointInfo,setShowPointInfo] = useState<boolean>(false)
   const [height, setHeight] = useState<number>(Math.round(window.innerHeight-(window.innerHeight*0.25)))
-  const {metadata, timeSeries} = useGlobalStore(useShallow(s => s))
+  const {metadata, timeSeries} = useGlobalStore(useShallow(s => ({
+    metadata: s.metadata, timeSeries: s.timeSeries
+  })))
   const plotUnits = (metadata as any)?.units 
   const [open, setOpen] = useState(true);
   const [pinned, setPinned] = useState<boolean>(false);

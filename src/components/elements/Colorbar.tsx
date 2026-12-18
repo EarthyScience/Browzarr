@@ -23,7 +23,9 @@ const Colorbar = ({metadata} : { metadata: Record<string, any>}) => {
         variable:s.variable, variable2: s.variable2, bivariate: s.bivariate, units: s.units
     })));
     const colorScale = usePlotStore(s => s.colorScale);
-    const {variable2:analysisVar2, analysisMode, analysisInfo, execute} = useAnalysisStore(useShallow(s => s));
+    const {analysisVar2, analysisMode, analysisInfo, execute} = useAnalysisStore(useShallow(s =>({
+        analysisMode: s.analysisMode, analysisVar2: s.variable2, analysisInfo: s.analysisInfo, execute: s.execute
+    })));
     const {operation, kernelOp} = analysisInfo?? {operation:undefined, kernelOp:undefined};
     const [bivariateSelection, setBivariateSelection] = useState(0);
     const thisVariable = [variable, variable2][bivariateSelection];

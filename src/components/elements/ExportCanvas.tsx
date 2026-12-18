@@ -281,7 +281,11 @@ async function DrawTextOverlay(
 const ExportCanvas = ({show}:{show: boolean}) => {
     const {exportImg, enableExport, animate, frames, frameRate, useTime,
         preview, useCustomRes, customRes, doubleSize, exportOnLoad, setHideAxis, setHideAxisControls
-    } = useImageExportStore(useShallow(s => s))
+    } = useImageExportStore(useShallow(s => ({
+        exportImg: s.exportImg, enableExport: s.enableExport, animate: s.animate, frames: s.frames, frameRate: s.frameRate,
+        useTime: s.useTime, preview: s.preview, useCustomRes: s.useCustomRes, customRes: s.customRes, doubleSize: s.doubleSize,
+        exportOnLoad: s.exportOnLoad, setHideAxis: s.setHideAxis, setHideAxisControls: s.setHideAxisControls
+    })))
     const {setAnimProg, setQuality} = usePlotStore.getState()
     const {setStatus, setProgress} = useGlobalStore.getState()
     const { gl, scene, camera, invalidate } = useThree();

@@ -93,7 +93,10 @@ const ChunkVisualizer = ({zSlice, timeLength, chunkWidth, showNext, showPrev, an
 }
 
 const PlayInterFace = ({visible, setKeepOpen, setShowSelf}:{visible : boolean, setKeepOpen: React.Dispatch<React.SetStateAction<boolean>>, setShowSelf: React.Dispatch<React.SetStateAction<boolean>>}) => {
-  const {animate, animProg, zSlice, coarsen, kernel, setAnimate, setAnimProg} = usePlotStore(useShallow(s => s))
+  const {animate, animProg, zSlice, coarsen, kernel, setAnimate, setAnimProg} = usePlotStore(useShallow(s => ({
+    animate: s.animate, animProg: s.animProg, zSlice: s.zSlice, coarsen: s.coarsen, kernel: s.kernel, 
+    setAnimate: s.setAnimate, setAnimProg: s.setAnimProg
+  })))
   const {axisDimArrays, dimUnits, zMeta, variable} = useGlobalStore(useShallow(s => ({
     axisDimArrays: s.axisDimArrays, dimUnits: s.dimUnits, zMeta: s.zMeta, variable: s.variable
   })))
@@ -352,7 +355,9 @@ const PlayInterFace = ({visible, setKeepOpen, setShowSelf}:{visible : boolean, s
   )
 }
 const PlayButton = () => {
-    const {isFlat, plotOn, dimArrays} = useGlobalStore(useShallow(s => s))
+    const {isFlat, plotOn, dimArrays} = useGlobalStore(useShallow(s => ({
+      isFlat: s.isFlat, plotOn: s.plotOn, dimArrays: s.dimArrays
+    })))
     const {reFetch} = useZarrStore(useShallow(s => s))
 
     const [showOptions, setShowOptions] = useState<boolean>(false)

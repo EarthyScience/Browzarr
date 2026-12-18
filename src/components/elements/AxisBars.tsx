@@ -1,12 +1,10 @@
 import React from 'react'
 import "../layout/css/AxisBars.css"
 import { usePlotStore } from '@/stores/PlotStore'
-import { useShallow } from 'zustand/shallow'
 import * as THREE from 'three'
 
 export const AxisBars = () => {
-    const {setCameraPosition} = usePlotStore(useShallow(s => s))
-
+    const setCameraPosition = usePlotStore(s => s.setCameraPosition)
   return (
     <div className="axis-panel">
         <div className="origin"/>

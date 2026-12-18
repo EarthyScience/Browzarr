@@ -89,8 +89,10 @@ function normalToScale(normal:THREE.Vector3, ratios:{depthRatio:number, aspectRa
 }
 
 export const SquareMeshes = () => {
-	const {timeSeries, dataShape, shape, flipY} = useGlobalStore(useShallow(s => s))
-	const {plotType} = usePlotStore(useShallow(s => s))
+	const {timeSeries, dataShape, shape, flipY} = useGlobalStore(useShallow(s => ({
+		timeSeries: s.timeSeries, dataShape: s.dataShape, shape: s.shape, flipY: s.flipY
+	})))
+	const plotType = usePlotStore(s => s.plotType)
 	const {lonBounds, latBounds} = useCoordBounds()
 	const {xIdx, yIdx} = useAxisIndices()
 	const meshes: THREE.Mesh[] = useMemo(() =>{
@@ -155,7 +157,9 @@ export const SquareMeshes = () => {
 }
 
 export const ColumnMeshes = () => {
-	const {timeSeries, dataShape, remapTexture} = useGlobalStore(useShallow(s => s))
+	const {timeSeries, dataShape, remapTexture} = useGlobalStore(useShallow(s => ({
+		timeSeries: s.timeSeries, dataShape: s.dataShape, remapTexture: s.remapTexture
+	})))
 	const {plotType} = usePlotStore(useShallow(s => s))
 	const {xIdx, yIdx, zIdx} = useAxisIndices()
 	const meshes: THREE.Mesh[] = useMemo(()=>{
