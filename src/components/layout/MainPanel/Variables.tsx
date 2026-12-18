@@ -153,7 +153,8 @@ const Variables = () => {
     setSelectedVar(null);
     setMeta(null);
     setMetadata(null);
-  }, [initStore, setMetadata]);
+    useGlobalStore.setState({bivariate:false, variable2:undefined})
+  }, [initStore]);
 
   // Variable item renderer (keeps separator between variables in same group)
   const VariableItem = ({ val, idx, arrayLength }: { val: string; idx: number; arrayLength: number }) => {

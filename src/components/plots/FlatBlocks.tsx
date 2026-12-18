@@ -67,7 +67,7 @@ const FlatBlocks = () => {
     useEffect(()=>()=>{ geometry.dispose() },[geometry])
   return (
     <group rotation={[rotateFlat ? -Math.PI/2 : 0, 0, rotateMap ? Math.PI/2 : 0]} scale={[1, (flipY || rotateMap) ? -1 : 1, 1]} >
-        <primitive object={mesh} />
+        <primitive object={mesh}/>
     </group>
   )
 }

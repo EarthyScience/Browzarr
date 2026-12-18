@@ -163,4 +163,5 @@ export function uniformUpdater(){
         u.timeScale.value = timeScale;
         u.scaleByVal.value = scalePoints
     },[pointSize, scaleIntensity, timeScale, scalePoints])
-}
+    useEffect(()=> invalidate())
+}   
