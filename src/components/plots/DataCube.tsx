@@ -16,9 +16,10 @@ export const DataCube = ( ) => {
 		shape:s.shape, flipY:s.flipY, remapTexture:s.remapTexture, hasBricks: Boolean(s.coarseVolume)
 	}))) //We have to useShallow when returning an object instead of a state. I don't fully know the logic yet
     const { useOrtho, valueRange, useRayMarch, volumeMode, transparency, 
-		vTransferScale, revTransparency, interpPixels, colorScale} = usePlotStore(useShallow(s => ({
+		vTransferScale, revTransparency, interpPixels, colorScale, vTransferRange} = usePlotStore(useShallow(s => ({
 			useOrtho:s.useOrtho, valueRange:s.valueRange, useRayMarch:s.useRayMarch, volumeMode:s.volumeMode,
-			transparency:s.transparency, vTransferScale:s.vTransferScale, revTransparency:s.revTransparency, interpPixels:s.interpPixels, colorScale: s.colorScale
+			transparency:s.transparency, vTransferScale:s.vTransferScale, revTransparency:s.revTransparency, 
+			interpPixels:s.interpPixels, colorScale: s.colorScale, vTransferRange: s.vTransferRange
 		})))
 	// Brick space doesn't match data space under reprojection, so bricks are off while remapped
 	const useBricks = hasBricks && !remapTexture;
@@ -34,11 +35,11 @@ export const DataCube = ( ) => {
 			revTransparency, 
 			transparency, 
 			opacityMag:vTransferScale, 
-			useClipScale:false
+			useClipScale:vTransferRange
 		})
 		u.tfLUT.value = newLUT;
 		u.transparency.value = transparency;
-	},[valueRange, revTransparency, transparency, vTransferScale, cmap.value])
+	},[valueRange, revTransparency, transparency, vTransferScale, vTransferRange, cmap.value])
 	uniformUpdater();
 	// --- CLEANUP --- //
     useEffect(()=>()=>{ shaderMaterial.dispose() },[shaderMaterial])
