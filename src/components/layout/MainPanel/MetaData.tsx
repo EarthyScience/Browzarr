@@ -15,6 +15,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { BsFillQuestionCircleFill } from "react-icons/bs";
 import { useShallow } from 'zustand/shallow';
 import { ArrayInfo, AxisSlider, SecondVariable, type DimSelection } from '../MetaComponents';
+import { getCacheBase } from "@/lib/helpers";
 
 const formatBytes = (bytes: number): string => {
   if (bytes === 0) return "0 Bytes";
@@ -78,7 +79,8 @@ function useSizeData(
 	const cachedSize = currentSize * 2 / dtype;
 
     const smallCache = cachedSize > cacheSize;
-    let cacheBase = `${initStore}_${meta.name}`;
+    const cacheBase = getCacheBase();
+    const variable2Base = variable2 ? getCacheBase(undefined, variable2) : null;
 
     const cachedChunks = useMemo(() => {
         let newCachedChunks: string | null = null;
@@ -97,10 +99,11 @@ function useSizeData(
             for (let z = zDim.start; z < zDim.end; z++) {
                 for (let y = yDim.start; y < yDim.end; y++) {
                     for (let x = xDim.start; x < xDim.end; x++) {
-                        if (isBivariate) total = total + 2;
-                        else total++;
-                        if (cache.get(`${cacheBase}_chunk_z${z}_y${y}_x${x}`)?.complete) accum++;
-                        if (variable2 && cache.get(`${initStore}_${variable2}_chunk_z${z}_y${y}_x${x}`)?.complete) accum++
+                        total++;
+                        if (isBivariate)total++;
+                        const suffix = `_chunk_z${z}_y${y}_x${x}`;
+                        if (cache.get(cacheBase + suffix)?.complete) accum++;
+                        if (variable2Base && cache.get(variable2Base + suffix)?.complete) accum++
                     }
                 }
             }
@@ -380,7 +383,8 @@ export const MetaData = ({ meta, metadata }: Props) => {
                 <span className="ml-1 text-muted-foreground/60 text-xs font-normal bg-muted px-1.5 py-0.5 rounded-full">{collapsedCount}</span>
                 </button>
                 <Hider show={collapsedOpen} className='ml-4'>
-                    <div className='grid gap-2'>{sliders(false)}</div>
+                    <div className='grid gap-2'>{sliders(false)}</div>
+
                 </Hider>
             </div>
         </div>
