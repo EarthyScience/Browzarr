@@ -21,6 +21,7 @@ import {
 import { BsBoxArrowRight } from "react-icons/bs";
 import { FaLongArrowAltRight } from "react-icons/fa";
 import { FieldLabel, CollapsibleSection, Group, Field, SwitchField, ColorField } from '@/components/widgets/SettingFields';
+import LayoutEditor from './LayoutEditor';
 
 const capitalize = (str: string) => str.charAt(0).toUpperCase() + str.slice(1);
 
@@ -45,6 +46,7 @@ const ExportImageSettings = () => {
 		textStyle, setTextStyle, PreviewImg, previewUrl, setPreviewUrl
     } = useImageExportStore(useShallow(s => s))
 	const [showTextStyle, setShowTextStyle] = useState(false)
+	const [showLayout, setShowLayout] = useState(false)
 	const themeTextHex = '#' + new THREE.Color(useCSSVariable('--text-plot', '#ffffff')).getHexString()
 
     const {plotType, zSlice} = usePlotStore(useShallow(s => ({ plotType: s.plotType, zSlice: s.zSlice })))
@@ -166,6 +168,9 @@ const ExportImageSettings = () => {
                     </CollapsibleSection>
                     {/* TITLES */}
                     <CollapsibleSection title='Titles'>
+						<Button size='sm' className='cursor-pointer' onClick={() => setShowLayout(true)}>
+							Layout Editor <BsBoxArrowRight/>
+						</Button>
                         <StackedInput id='main-title' label='Main title' value={mainTitle} onChange={e => setMainTitle(e.target.value)} />
                         {/* COLORBAR */}
                         <Hider show={includeColorbar}>
@@ -270,7 +275,8 @@ const ExportImageSettings = () => {
 					</div>
                 </div>
             </PopoverContent>
-			<Dialog open={!!previewUrl} onOpenChange={open => !open && setPreviewUrl(undefined)}>
+			<LayoutEditor open={showLayout} onOpenChange={open => { setShowLayout(open); if (!open) setPreviewUrl(undefined) }} refresh={() => { prepareExport(); PreviewImg() }} />
+			<Dialog open={!!previewUrl && !showLayout} onOpenChange={open => !open && setPreviewUrl(undefined)}>
 				<DialogContent className='sm:max-w-[90vw] max-h-[90vh] w-fit'>
 					<DialogHeader>
 						<DialogTitle>Export preview</DialogTitle>

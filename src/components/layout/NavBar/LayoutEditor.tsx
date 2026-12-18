@@ -1,0 +1,122 @@
+"use client";
+import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Button } from "@/components/ui";
+import { useImageExportStore } from '@/stores/ImageExportStore';
+import { useGlobalStore } from '@/stores/GlobalStore';
+import { useShallow } from 'zustand/shallow';
+import { GetCbarGeometry, GetTitleGeometry } from '@/components/elements/ExportCanvas';
+import { FaRotateLeft } from "react-icons/fa6";
+
+type Box = { left: number, top: number, width: number, height: number }
+type Commit = (dx: number, dy: number, scale: number) => void
+
+const rotationOrder = ['bottom', 'right', 'top', 'left']
+
+const DragBox = ({box, imageSize, displayScale, origin, onCommit}: {box: Box, imageSize: [number, number], displayScale: number, origin: string, onCommit: Commit}) => {
+	const [drag, setDrag] = useState({dx: 0, dy: 0, scale: 1})
+	const start = useRef<{x: number, y: number, resize: boolean} | null>(null)
+	const percent = (value: number, total: number) => `${100 * value / total}%`
+
+	const onPointerDown = (resize: boolean) => (e: React.PointerEvent) => {
+		e.stopPropagation()
+		e.currentTarget.setPointerCapture(e.pointerId)
+		start.current = {x: e.clientX, y: e.clientY, resize}
+	}
+	const onPointerMove = (e: React.PointerEvent) => {
+		if (!start.current) return
+		const dx = e.clientX - start.current.x
+		const dy = e.clientY - start.current.y
+		const displayWidth = box.width * displayScale
+		setDrag(start.current.resize ? {dx: 0, dy: 0, scale: Math.max(0.1, (displayWidth + dx) / displayWidth)} : {dx, dy, scale: 1})
+	}
+	const onPointerUp = () => {
+		if (!start.current) return
+		start.current = null
+		onCommit(drag.dx / (imageSize[0] * displayScale), drag.dy / (imageSize[1] * displayScale), drag.scale)
+		setDrag({dx: 0, dy: 0, scale: 1})
+	}
+
+	return (
+		<div
+			className='absolute border-2 border-dashed border-pink-500 cursor-move touch-none'
+			style={{
+				left: percent(box.left, imageSize[0]), top: percent(box.top, imageSize[1]),
+				width: percent(box.width, imageSize[0]), height: percent(box.height, imageSize[1]),
+				transform: `translate(${drag.dx}px, ${drag.dy}px) scale(${drag.scale})`, transformOrigin: origin
+			}}
+			onPointerDown={onPointerDown(false)} onPointerMove={onPointerMove} onPointerUp={onPointerUp}
+		>
+			<div className='absolute -right-1.5 -bottom-1.5 size-3 bg-pink-500 cursor-nwse-resize' onPointerDown={onPointerDown(true)} />
+		</div>
+	)
+}
+
+const LayoutEditor = ({open, onOpenChange, refresh}: {open: boolean, onOpenChange: (open: boolean) => void, refresh: () => void}) => {
+	const {previewUrl, mainTitle, includeColorbar, cbarLoc, textStyle, titlePos, titleScale, cbarPos, cbarScale, setLayout, setCbarLoc} = useImageExportStore(useShallow(s => s))
+	const bivariate = useGlobalStore(s => s.bivariate)
+	const imageRef = useRef<HTMLImageElement>(null)
+	const [imageSize, setImageSize] = useState<[number, number] | null>(null)
+	const [displayScale, setDisplayScale] = useState(1)
+
+	useEffect(() => { if (open) refresh() }, [open])
+
+	const onImageLoad = () => {
+		const image = imageRef.current
+		if (!image) return
+		setImageSize([image.naturalWidth, image.naturalHeight])
+		setDisplayScale(image.getBoundingClientRect().width / image.naturalWidth)
+	}
+
+	const titleBox = useMemo(() => {
+		if (!imageSize || !mainTitle) return null
+		const {x, y, fontSize} = GetTitleGeometry(...imageSize)
+		const context = document.createElement('canvas').getContext('2d')
+		if (!context) return null
+		context.font = `${fontSize}px "Segoe UI"`
+		return {left: x, top: y - fontSize / 2, width: context.measureText(mainTitle).width, height: fontSize}
+	}, [imageSize, mainTitle, textStyle, titlePos, titleScale])
+
+	const cbarBox = useMemo(() => {
+		if (!imageSize || !includeColorbar) return null
+		const {cbarStartPos, cbarTop, cbarWidth, cbarHeight} = GetCbarGeometry(...imageSize)
+		return {left: cbarStartPos, top: cbarTop, width: cbarWidth, height: cbarHeight}
+	}, [imageSize, includeColorbar, cbarLoc, cbarPos, cbarScale, bivariate])
+
+	const update = (layout: Parameters<typeof setLayout>[0]) => { setLayout(layout); refresh() }
+	const anchor = (x: number, y: number, dx: number, dy: number): [number, number] => imageSize ? [x / imageSize[0] + dx, y / imageSize[1] + dy] : [0, 0]
+
+	return (
+		<Dialog open={open} onOpenChange={onOpenChange}>
+			<DialogContent className='sm:max-w-[90vw] max-h-[90vh] w-fit select-none'>
+				<DialogHeader>
+					<DialogTitle>Layout editor</DialogTitle>
+				</DialogHeader>
+				<div className='relative inline-block'>
+					{previewUrl && <img ref={imageRef} src={previewUrl} alt='Layout preview' className='max-h-[75vh] w-auto' draggable={false} onLoad={onImageLoad} />}
+					{imageSize && titleBox &&
+						<DragBox box={titleBox} imageSize={imageSize} displayScale={displayScale} origin='left center'
+							onCommit={(dx, dy, scale) => update({titlePos: anchor(titleBox.left, titleBox.top + titleBox.height / 2, dx, dy), titleScale: (titleScale ?? 1) * scale})} />
+					}
+					{imageSize && cbarBox &&
+						<DragBox box={cbarBox} imageSize={imageSize} displayScale={displayScale} origin='top left'
+							onCommit={(dx, dy, scale) => update({cbarPos: anchor(cbarBox.left, cbarBox.top, dx, dy), cbarScale: (cbarScale ?? 1) * scale})} />
+					}
+				</div>
+				<div className='flex gap-2 justify-end'>
+					{!bivariate && includeColorbar &&
+						<Button variant='outline' className='cursor-pointer' onClick={() => { setCbarLoc(rotationOrder[(rotationOrder.indexOf(cbarLoc) + 1) % rotationOrder.length]); refresh() }}>
+							Rotate colorbar
+							<FaRotateLeft />
+						</Button>
+					}
+					<Button variant='outline' className='cursor-pointer' onClick={() => update({titlePos: undefined, titleScale: undefined, cbarPos: undefined, cbarScale: undefined})}>
+						Reset
+					</Button>
+				</div>
+			</DialogContent>
+		</Dialog>
+	)
+}
+
+export default LayoutEditor

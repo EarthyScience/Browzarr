@@ -16,8 +16,8 @@ import { getBivariateCanvas } from '@/components/elements/BivariateCanvas';
 import { Num2String } from '@/components/elements/colorbarUtils';
 
 const GetBivariateCbarGeometry = (width: number, height: number) => {
-    const { doubleSize, cbarLoc } = useImageExportStore.getState()
-    const size = doubleSize ? Math.min(1024, width*0.4) : Math.min(512, width*0.4)
+    const { doubleSize, cbarLoc, cbarScale } = useImageExportStore.getState()
+	const size = (doubleSize ? Math.min(1024, width*0.4) : Math.min(512, width*0.4)) * (cbarScale ?? 1)
     const margin = doubleSize ? 140 : 70
     const isRight = cbarLoc === 'bottomRight' || cbarLoc === 'topRight'
     const isTop = cbarLoc === 'topLeft' || cbarLoc === 'topRight'
@@ -28,15 +28,31 @@ const GetBivariateCbarGeometry = (width: number, height: number) => {
     }
 }
 
-const GetCbarGeometry = (width: number, height: number) => {
-    const { doubleSize, cbarLoc } = useImageExportStore.getState()
+export const GetTitleGeometry = (width: number, height: number) => {
+	const { doubleSize, titlePos, titleScale, textStyle } = useImageExportStore.getState()
+	return {
+		x: titlePos ? titlePos[0] * width : (doubleSize ? 40 : 20),
+		y: titlePos ? titlePos[1] * height : (doubleSize ? 100 : 50),
+		fontSize: textStyle.titleSize * (doubleSize ? 2 : 1) * (titleScale ?? 1)
+	}
+}
+
+export const GetCbarGeometry = (width: number, height: number) => {
+	const { cbarPos } = useImageExportStore.getState()
+	const geometry = GetDefaultCbarGeometry(width, height)
+	return cbarPos ? {...geometry, cbarStartPos: cbarPos[0] * width, cbarTop: cbarPos[1] * height} : geometry
+}
+
+const GetDefaultCbarGeometry = (width: number, height: number) => {
+    const { doubleSize, cbarLoc, cbarScale } = useImageExportStore.getState()
     const { bivariate } = useGlobalStore.getState()
     if (bivariate){
         const {size, cbarStartPos, cbarTop} = GetBivariateCbarGeometry(width, height)
         return {cbarStartPos, cbarTop, cbarWidth: size, cbarHeight: size}
     }
-    const length = doubleSize ? Math.min(1024, width*0.8) : Math.min(512, width*0.8)
-    const thickness = doubleSize ? 48 : 24
+	const scale = cbarScale ?? 1
+	const length = (doubleSize ? Math.min(1024, width*0.8) : Math.min(512, width*0.8)) * scale
+	const thickness = (doubleSize ? 48 : 24) * scale
     const margin = doubleSize ? 140 : 70
     if (cbarLoc === 'right' || cbarLoc === 'left'){
         return {
@@ -62,21 +78,23 @@ const DrawText = (
     height: number,
     textColor:string
 ) => {
-    const { doubleSize, mainTitle, textStyle,
+	const { doubleSize, mainTitle, textStyle, cbarScale,
     cbarLabels, cbarUnits, cbarLoc, cbarNum: labelNum, includeColorbar} = useImageExportStore.getState()
     const {variable, variable2, units, bivariate, valueScales: allValueScales, scalingFactors } = useGlobalStore.getState()
     const valueScales = getValueScales();
     const {cbarStartPos, cbarTop, cbarWidth, cbarHeight} = cbarLocs;
     const transpose = cbarLoc === 'right' || cbarLoc === 'left'
-	const sizeScale = doubleSize ? 2 : 1
-	const cbarTickSize = textStyle.tickSize * sizeScale
-	const unitSize = textStyle.labelSize * sizeScale
+	const cbarTextScale = (doubleSize ? 2 : 1) * (cbarScale ?? 1)
+	const cbarTickSize = textStyle.tickSize * cbarTextScale
+	const unitSize = textStyle.labelSize * cbarTextScale
 
     if (mainTitle){
+		const {x, y, fontSize} = GetTitleGeometry(width, height)
 		ctx.fillStyle = textStyle.titleColor ?? textColor
-		ctx.font = `${textStyle.titleSize * sizeScale}px "Segoe UI"`
+		ctx.font = `${fontSize}px "Segoe UI"`
         ctx.textBaseline = 'middle'
-        ctx.fillText(mainTitle, doubleSize ? 40 : 20, doubleSize ? 100 : 50) // MainTitle in top Left
+		ctx.textAlign = 'left'
+		ctx.fillText(mainTitle, x, y)
     }
     // ---- WATERMARK ---- //
     const waterMarkSize = doubleSize ? 40 : 20
@@ -90,7 +108,7 @@ const DrawText = (
 		ctx.fillStyle = textStyle.cbarColor ?? textColor
         if (bivariate){
             // ---- TickLabels ---- //
-            const {size, cbarStartPos: sqX, cbarTop: sqY} = GetBivariateCbarGeometry(width, height)
+			const {cbarWidth: size, cbarStartPos: sqX, cbarTop: sqY} = cbarLocs
             const locs = linspace(0, 100, labelNum)
             const xVals = linspace(allValueScales[0].minVal, allValueScales[0].maxVal, labelNum)
             const yVals = linspace(allValueScales[1].minVal, allValueScales[1].maxVal, labelNum)

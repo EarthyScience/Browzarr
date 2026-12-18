@@ -40,7 +40,12 @@ type ImageExportState = {
 	textStyle: TextStyle;
 	previewRequest: boolean;
 	previewUrl: string | undefined;
+	titlePos: [number, number] | undefined;
+	titleScale: number | undefined;
+	cbarPos: [number, number] | undefined;
+	cbarScale: number | undefined;
 
+	setLayout: (layout: Partial<Pick<ImageExportState, 'titlePos' | 'titleScale' | 'cbarPos' | 'cbarScale'>>) => void;
 	setTextStyle: (textStyle: Partial<TextStyle>) => void;
 	PreviewImg: () => void;
 	setPreviewUrl: (previewUrl: string | undefined) => void;
@@ -121,7 +126,12 @@ export const useImageExportStore = create<ImageExportState>((set, get) => ({
 	textStyle: { titleSize: 36, labelSize: 26, tickSize: 18 },
 	previewRequest: false,
 	previewUrl: undefined,
+	titlePos: undefined,
+	titleScale: undefined,
+	cbarPos: undefined,
+	cbarScale: undefined,
 
+	setLayout: (layout) => set(layout),
 	setTextStyle: (textStyle) => set({ textStyle: { ...get().textStyle, ...textStyle } }),
 	PreviewImg: () => set({ previewRequest: true, exportImg: !get().exportImg }),
 	setPreviewUrl: (previewUrl) => {
