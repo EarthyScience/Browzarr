@@ -18,17 +18,17 @@ export const TextStyleSettings = () => {
 		<Input id={id} className='h-7' placeholder={placeholder} value={values[index]} onChange={e => { const next = [...values]; next[index] = e.target.value; setValues(next) }} />
 	)
 	return (
-		<div className='w-[220px] flex flex-col gap-2'>
+		<div className='w-full md:w-[160px] shrink-0 flex flex-col md:gap-2 md:text-xs'>
 			<p className='font-semibold'>Title</p>
 			<Field label='Main title' htmlFor='main-title'>
 				<Input id='main-title' className='h-7' value={mainTitle} onChange={e => setMainTitle(e.target.value)} />
 			</Field>
 			<Field label='Size' htmlFor='title-size'>{sizeInput('title-size', 'titleSize')}</Field>
 			<ColorField label='Color' defaultValue={textStyle.titleColor ?? themeTextHex} onChange={e => setTextStyle({titleColor: e.target.value})} />
-			<div className='pt-3' />
+			<div className='pt-6' />
 			<SwitchField id='include-cbar' label='Colorbar' checked={includeColorbar} onChange={setIncludeColorbar} />
+
 			<Hider show={includeColorbar}>
-				<p className='font-semibold'>Colorbar</p>
 				<Group>
 					<Field label={`Label${bivariate ? 's' : ''}`} htmlFor='cbar-title'>
 						<div className='flex flex-col gap-1'>

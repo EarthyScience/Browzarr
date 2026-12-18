@@ -14,25 +14,28 @@ type Commit = (dx: number, dy: number, scale: number) => void
 
 const rotationOrder = ['bottom', 'right', 'top', 'left']
 
-const DragBox = ({box, imageSize, displayScale, origin, onCommit}: {box: Box, imageSize: [number, number], displayScale: number, origin: string, onCommit: Commit}) => {
+const DragBox = ({box, imageSize, origin, onCommit}: {box: Box, imageSize: [number, number], origin: string, onCommit: Commit}) => {
 	const [drag, setDrag] = useState({dx: 0, dy: 0, scale: 1})
-	const start = useRef<{x: number, y: number, resize: boolean} | null>(null)
+	const boxRef = useRef<HTMLDivElement>(null)
+	const start = useRef<{x: number, y: number, resize: boolean, displayScale: number} | null>(null)
 	const percent = (value: number, total: number) => `${100 * value / total}%`
 
 	const onPointerDown = (resize: boolean) => (e: React.PointerEvent) => {
 		e.stopPropagation()
 		e.currentTarget.setPointerCapture(e.pointerId)
-		start.current = {x: e.clientX, y: e.clientY, resize}
+		const displayScale = boxRef.current!.parentElement!.getBoundingClientRect().width / imageSize[0]
+		start.current = {x: e.clientX, y: e.clientY, resize, displayScale}
 	}
 	const onPointerMove = (e: React.PointerEvent) => {
 		if (!start.current) return
 		const dx = e.clientX - start.current.x
 		const dy = e.clientY - start.current.y
-		const displayWidth = box.width * displayScale
+		const displayWidth = box.width * start.current.displayScale
 		setDrag(start.current.resize ? {dx: 0, dy: 0, scale: Math.max(0.1, (displayWidth + dx) / displayWidth)} : {dx, dy, scale: 1})
 	}
 	const onPointerUp = () => {
 		if (!start.current) return
+		const {displayScale} = start.current
 		start.current = null
 		onCommit(drag.dx / (imageSize[0] * displayScale), drag.dy / (imageSize[1] * displayScale), drag.scale)
 		setDrag({dx: 0, dy: 0, scale: 1})
@@ -40,6 +43,7 @@ const DragBox = ({box, imageSize, displayScale, origin, onCommit}: {box: Box, im
 
 	return (
 		<div
+			ref={boxRef}
 			className='absolute border-2 border-dashed border-pink-500 cursor-move touch-none'
 			style={{
 				left: percent(box.left, imageSize[0]), top: percent(box.top, imageSize[1]),
@@ -58,7 +62,6 @@ const LayoutEditor = ({open, onOpenChange, refresh}: {open: boolean, onOpenChang
 	const bivariate = useGlobalStore(s => s.bivariate)
 	const imageRef = useRef<HTMLImageElement>(null)
 	const [imageSize, setImageSize] = useState<[number, number] | null>(null)
-	const [displayScale, setDisplayScale] = useState(1)
 
 	const initialCbarLoc = useRef(cbarLoc)
 	useEffect(() => { if (open) initialCbarLoc.current = useImageExportStore.getState().cbarLoc }, [open])
@@ -68,7 +71,6 @@ const LayoutEditor = ({open, onOpenChange, refresh}: {open: boolean, onOpenChang
 		const image = imageRef.current
 		if (!image) return
 		setImageSize([image.naturalWidth, image.naturalHeight])
-		setDisplayScale(image.getBoundingClientRect().width / image.naturalWidth)
 	}
 
 	const titleBox = useMemo(() => {
@@ -91,19 +93,19 @@ const LayoutEditor = ({open, onOpenChange, refresh}: {open: boolean, onOpenChang
 
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>
-			<DialogContent className='sm:max-w-[90vw] max-h-[90vh] w-fit select-none'>
+			<DialogContent className='sm:max-w-[90vw] max-h-[90vh] w-max overflow-y-auto select-none'>
 				<DialogHeader>
 					<DialogTitle>Layout editor</DialogTitle>
 				</DialogHeader>
-				<div className='flex gap-4 items-start'>
-					<div className='relative inline-block'>
-						{previewUrl && <img ref={imageRef} src={previewUrl} alt='Layout preview' className='max-h-[75vh] w-auto' draggable={false} onLoad={onImageLoad} />}
+				<div className='flex flex-col md:flex-row gap-4 items-start'>
+					<div className='relative min-w-0'>
+						{previewUrl && <img ref={imageRef} src={previewUrl} alt='Layout preview' className='block max-w-full max-h-[60vh] md:max-h-[75vh]' draggable={false} onLoad={onImageLoad} />}
 						{imageSize && titleBox &&
-							<DragBox box={titleBox} imageSize={imageSize} displayScale={displayScale} origin='left center'
+							<DragBox box={titleBox} imageSize={imageSize} origin='left center'
 								onCommit={(dx, dy, scale) => update({titlePos: anchor(titleBox.left, titleBox.top + titleBox.height / 2, dx, dy), titleScale: (titleScale ?? 1) * scale})} />
 						}
 						{imageSize && cbarBox &&
-							<DragBox box={cbarBox} imageSize={imageSize} displayScale={displayScale} origin='top left'
+							<DragBox box={cbarBox} imageSize={imageSize} origin='top left'
 								onCommit={(dx, dy, scale) => update({cbarPos: anchor(cbarBox.left, cbarBox.top, dx, dy), cbarScale: (cbarScale ?? 1) * scale})} />
 						}
 					</div>
