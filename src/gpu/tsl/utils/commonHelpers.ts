@@ -161,7 +161,7 @@ const makeColorScale = (expr: string) => {
 
 export const rescaler = Fn(([x]: [any]) => {
   const result = x.toVar();
-  If(u.rescaleValues, () => {
+  If(u.rescaleValues.and(isNanVal(x).not()), () => {
     const applyColorScale = makeColorScale(usePlotStore.getState().colorScale?? "x");
     result.assign(norm(applyColorScale({ x: denorm(x) })));
   });

@@ -204,14 +204,12 @@ export const UnivariateColorbar = ({width, height, tickCount} : UCBProps) =>{
             
             <canvas className='cursor-[ew-resize]' id="colorbar-canvas" ref={canvasRef} width={width} height={height} onPointerDown={handleMouseDown}/>
             {/* RESET */}
-            {(cScale != 1 || cOffset != 0 || colorScale) && <RxReset size={25} style={{position:'absolute', left:0, top:'-25px', cursor:'pointer'}} 
+            {(cScale != 1 || cOffset != 0) && <RxReset size={25} style={{position:'absolute', left:0, top:'-25px', cursor:'pointer'}} 
                 onClick={()=>{
                     setNewMin(origMin); 
                     setNewMax(origMax); 
                     setDisplayMax(Num2String(origMax*Math.pow(10, scalingFactors[0]))); 
                     setDisplayMin(Num2String(origMin*Math.pow(10, scalingFactors[0])));
-                    setColorScale(undefined)
-                    useGlobalStore.setState({transferFunc: compileShaderExpression(undefined)})
                 }}
             />}
         </> 
