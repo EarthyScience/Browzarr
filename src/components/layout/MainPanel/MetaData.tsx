@@ -251,12 +251,15 @@ export const MetaData = ({ meta, metadata }: Props) => {
 		});
 	});
 	const plotted = useMemo(() => dims.filter(dim => dim.plotted), [dims]);
-	const updateDim = (slot: number, patch: Partial<DimSelection>) => setDims(prev => prev.map((dim, index) => index === slot ? { ...dim, ...patch } : dim));
+	const updateDim = (slot: number, patch: Partial<DimSelection>) => setDims(prev => prev.map((dim, index) => {
+		if (index === slot) return { ...dim, ...patch };
+		if (patch.dataDim === undefined || dim.dataDim !== patch.dataDim) return dim;
+		const { dataDim } = prev[slot];
+		return { ...dim, dataDim, start: 0, stop: dim.plotted ? dimArrays[dataDim].length - 1 : 0 };
+	}));
 	const sizeData = useSizeData(meta, plotted, cacheSize, isBivariate, variable2);
 	const [collapsedOpen, setCollapsedOpen] = useState(false)
 	const collapsedCount = dims.length - plotted.length;
-	const dataDims = dims.map(dim => dim.dataDim);
-	const duplicateWarning = dataDims.filter((dataDim, index) => dataDims.indexOf(dataDim) !== index).map(dataDim => dimNames[dataDim]).join(', ');
 	const axes = axisStyles.slice(plotted.length === 3 ? 0 : 1);
 	const sliders = (isPlotted: boolean) => {
 		const group = dims.flatMap((dim, slot) => dim.plotted === isPlotted ? [{ dim, slot }] : []);
@@ -356,7 +359,7 @@ export const MetaData = ({ meta, metadata }: Props) => {
                     </Hider>
 					<MetaInfo sizeData={sizeData} meta={meta} cacheSize={cacheSize} setCacheSize={setCacheSize} />
                     <Button
-                        disabled={sizeData.smallCache || Boolean(duplicateWarning)}
+                        disabled={sizeData.smallCache}
                         variant={'pink'}
                         className="w-full cursor-pointer shadow-sm"
                         onClick={handlePlot}
@@ -366,9 +369,6 @@ export const MetaData = ({ meta, metadata }: Props) => {
                 </div>
             </div>
             <span className="mt-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Active Dimensions</span>
-            <div className='warn-box' style={{display: duplicateWarning ? '' : 'none'}}>
-                <b>{duplicateWarning}</b> set to multiple dimensions
-            </div>
 			<div className='grid gap-2'>{sliders(true)}</div>
             <div className="mt-6 mb-2" style={{display: collapsedCount ? '' : 'none'}}>
                 <button
