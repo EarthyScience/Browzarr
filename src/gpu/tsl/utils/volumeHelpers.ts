@@ -135,8 +135,8 @@ export function buildTransferLUT(p: {
   const [t0, t1] = p.threshold;
   for (let i = 0; i < size; i++) {
     const d = i / (size - 1);
-    const af = p.revTransparency ? 1 - d : d;
-    const n = p.useClipScale ? Math.min(Math.max((af - t0) / (t1 - t0), 0), 1) : af;
+    const clipped = p.useClipScale ? Math.min(Math.max((d - t0) / (t1 - t0), 0), 1) : d;
+    const n = p.revTransparency ? 1 - clipped : clipped;
     const a = Math.pow(Math.max(n, 0.001), exp);
     const [r, g, b] = p.cmap(d);
     const newCol = new THREE.Color(r,g,b).convertLinearToSRGB()
