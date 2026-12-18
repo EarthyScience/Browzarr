@@ -1,8 +1,9 @@
 "use client";
-import React, {useEffect} from 'react'
+import React, {useEffect, useState} from 'react'
 import { IoImage } from "react-icons/io5";
 import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover"
 import { Input, Hider, Button, Switcher, QuickTip } from "@/components/ui";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useImageExportStore } from '@/stores/ImageExportStore';
 import { useGlobalStore } from '@/stores/GlobalStore';
 import { usePlotStore } from '@/stores/PlotStore';
@@ -18,6 +19,7 @@ import {
 import { BsBoxArrowRight } from "react-icons/bs";
 import { FaLongArrowAltRight } from "react-icons/fa";
 import { FieldLabel, CollapsibleSection, Group, Field, SwitchField } from '@/components/widgets/SettingFields';
+import LayoutEditor from './LayoutEditor';
 
 const capitalize = (str: string) => str.charAt(0).toUpperCase() + str.slice(1);
 
@@ -38,8 +40,10 @@ const ExportImageSettings = () => {
         setDoubleSize, setCbarLoc, setCbarNum, setUseCustomRes, setCustomRes, setIncludeAxis,
         setHideAxis, setHideAxisControls, setMainTitle, setCbarLabels, setAnimate,
         setFrames, setFrameRate, setTimeRate, setOrbit, setUseTime, setLoopTime, setKeyFrameEditor,
-        setCbarUnits, setPreview, setPreviewExtent, setOrbitDeg
+        setCbarUnits, setPreview, setPreviewExtent, setOrbitDeg,
+		PreviewImg, previewUrl, setPreviewUrl
     } = useImageExportStore(useShallow(s => s))
+	const [showLayout, setShowLayout] = useState(false)
 
     const {plotType, zSlice} = usePlotStore(useShallow(s => ({ plotType: s.plotType, zSlice: s.zSlice })))
     const {variable, variable2, dimArrays, bivariate, units} = useGlobalStore(useShallow(s => ({
@@ -70,6 +74,7 @@ const ExportImageSettings = () => {
         newUnits[idx] = e.target.value
         setCbarUnits(newUnits)
     }
+	const prepareExport = () => { setPreviewExtent(false); setHideAxisControls(true); setHideAxis(!includeAxis) }
 
     return (
         <Popover>
@@ -126,7 +131,7 @@ const ExportImageSettings = () => {
                         </Hider>
 
                         <Field label='Resolution'>
-                            <Select value={resMode} onValueChange={v => { setUseCustomRes(v === 'custom'); setDoubleSize(v === 'double') }}>
+                            <Select value={resMode} onValueChange={v => { setUseCustomRes(v === 'custom'); setDoubleSize(v === 'double'); setPreviewExtent(false) }}>
                                 <SelectTrigger className='h-7 w-full'>
                                     <SelectValue />
                                 </SelectTrigger>
@@ -154,9 +159,13 @@ const ExportImageSettings = () => {
                             </Group>
                         </Hider>
                     </CollapsibleSection>
-
+                    {/* TITLES */}
                     <CollapsibleSection title='Titles'>
+						<Button size='sm' className='cursor-pointer' onClick={() => setShowLayout(true)}>
+							Layout Editor <BsBoxArrowRight/>
+						</Button>
                         <StackedInput id='main-title' label='Main title' value={mainTitle} onChange={e => setMainTitle(e.target.value)} />
+                        {/* COLORBAR */}
                         <Hider show={includeColorbar}>
                             <Group>
                                 <Field label={`Colorbar label${bivariate ? 's' : ''}`} htmlFor='cbar-title'>
@@ -175,6 +184,7 @@ const ExportImageSettings = () => {
                         </Hider>
                     </CollapsibleSection>
 
+				
                     <Hider show={animate}>
                         <CollapsibleSection title='Animation' defaultOpen>
                             <Field label='Frames' htmlFor='frames'>
@@ -218,21 +228,31 @@ const ExportImageSettings = () => {
                                 Keyframes{keyFrames?.size ? ` (${keyFrames.size})` : ''} <BsBoxArrowRight/>
                             </Button>
                             <div className='flex flex-col gap-2'>
-                                <FieldLabel help='Choose export quality. Preview for fast test renders'>Quality</FieldLabel>
-                                <Switcher className='!mb-0' leftText='Preview' rightText='Final' state={preview} onClick={()=> setPreview(!preview)} />
+                                <FieldLabel help='Choose export quality. Draft for fast test renders'>Quality</FieldLabel>
+                                <Switcher className='!mb-0' leftText='Draft' rightText='Final' state={preview} onClick={()=> setPreview(!preview)} />
                             </div>
                         </CollapsibleSection>
                     </Hider>
 
-                    <Button
-                        variant='pink'
-                        className='cursor-pointer'
-                        onClick={()=>{setPreviewExtent(false); ExportImg(); setHideAxisControls(true); setHideAxis(!includeAxis)}}
-                    >
-                        Export {animate ? 'MP4' : 'PNG'}
-                    </Button>
+					<div className='grid grid-cols-2 gap-2'>
+						<Button variant='outline' className='cursor-pointer' onClick={() => { prepareExport(); PreviewImg() }}>
+							Preview
+						</Button>
+						<Button variant='pink' className='cursor-pointer' onClick={() => { prepareExport(); ExportImg() }}>
+							Export {animate ? 'MP4' : 'PNG'}
+						</Button>
+					</div>
                 </div>
             </PopoverContent>
+			<LayoutEditor open={showLayout} onOpenChange={open => { setShowLayout(open); if (!open) setPreviewUrl(undefined) }} refresh={() => { prepareExport(); PreviewImg() }} />
+			<Dialog open={!!previewUrl && !showLayout} onOpenChange={open => !open && setPreviewUrl(undefined)}>
+				<DialogContent className='sm:max-w-[90vw] max-h-[90vh] w-fit'>
+					<DialogHeader>
+						<DialogTitle>Export preview</DialogTitle>
+					</DialogHeader>
+					<img src={previewUrl} alt='Export preview' />
+				</DialogContent>
+			</Dialog>
         </Popover>
     )
 }

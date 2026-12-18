@@ -1,6 +1,8 @@
 import { create } from "zustand";
 import * as THREE from "three";
 
+type TextStyle = { titleSize: number, labelSize: number, tickSize: number, titleColor?: string, cbarColor?: string };
+
 type ImageExportState = {
   exportImg: boolean;
   enableExport: boolean;
@@ -35,7 +37,18 @@ type ImageExportState = {
   previewExtent: boolean;
   exportOnLoad: boolean;
   changedStates: { visual: string[], camera: string[] };
+	textStyle: TextStyle;
+	previewRequest: boolean;
+	previewUrl: string | undefined;
+	titlePos: [number, number] | undefined;
+	titleScale: number | undefined;
+	cbarPos: [number, number] | undefined;
+	cbarScale: number | undefined;
 
+	setLayout: (layout: Partial<Pick<ImageExportState, 'titlePos' | 'titleScale' | 'cbarPos' | 'cbarScale'>>) => void;
+	setTextStyle: (textStyle: Partial<TextStyle>) => void;
+	PreviewImg: () => void;
+	setPreviewUrl: (previewUrl: string | undefined) => void;
   ExportImg: () => void;
   EnableExport: () => void;
   setIncludeBackground: (includeBackground: boolean) => void;
@@ -110,7 +123,23 @@ export const useImageExportStore = create<ImageExportState>((set, get) => ({
   previewExtent: false,
   exportOnLoad: false,
   changedStates:{ visual: [], camera: [], },
-  
+	textStyle: { titleSize: 36, labelSize: 26, tickSize: 18 },
+	previewRequest: false,
+	previewUrl: undefined,
+	titlePos: undefined,
+	titleScale: undefined,
+	cbarPos: undefined,
+	cbarScale: undefined,
+
+	setLayout: (layout) => set(layout),
+	setTextStyle: (textStyle) => set({ textStyle: { ...get().textStyle, ...textStyle } }),
+	PreviewImg: () => set({ previewRequest: true, exportImg: !get().exportImg }),
+	setPreviewUrl: (previewUrl) => {
+		const oldUrl = get().previewUrl
+		if (oldUrl) URL.revokeObjectURL(oldUrl)
+		set({ previewUrl })
+	},
+
   setCameraRef: (ref) => set({ cameraRef: ref }),
 
   ExportImg: () => set({ exportImg: !get().exportImg }),

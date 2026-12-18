@@ -1,5 +1,5 @@
 "use client";
-import React, { useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { ChevronDown } from 'lucide-react';
 import { BsFillQuestionCircleFill } from "react-icons/bs";
 import { Button } from '@/components/ui/button-enhanced';
@@ -136,12 +136,32 @@ export const SwitchField = ({id, label, help, checked, onChange, disabled} : {
     </Field>
 )
 
-export const ColorField = ({label, defaultValue, onChange} : {
+export const ColorField = ({label, defaultValue, onChange, updateOnBlur} : {
     label: string,
     defaultValue: string,
     onChange: (e: React.ChangeEvent<HTMLInputElement>) => void,
-}) => (
-    <Field label={label}>
-        <input type="color" className='h-7 w-full cursor-pointer' defaultValue={defaultValue} onChange={onChange} />
-    </Field>
-)
+    updateOnBlur?: boolean,
+}) => {
+    const latestEvent = useRef<React.ChangeEvent<HTMLInputElement> | null>(null)
+    const timeout = useRef<ReturnType<typeof setTimeout> | null>(null)
+    const flush = () => {
+        if (latestEvent.current) onChange(latestEvent.current)
+        latestEvent.current = null
+    }
+    useEffect(() => () => { if (timeout.current) clearTimeout(timeout.current) }, [])
+    return (
+        <Field label={label}>
+            <input
+                type="color"
+                className='h-7 w-full cursor-pointer'
+                defaultValue={defaultValue}
+                onChange={e => {
+                    latestEvent.current = e
+                    if (updateOnBlur || timeout.current) return
+                    timeout.current = setTimeout(() => { timeout.current = null; flush() }, 100)
+                }}
+                onBlur={() => updateOnBlur && flush()}
+            />
+        </Field>
+    )
+}

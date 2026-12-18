@@ -56,5 +56,6 @@ export function createFlatBlocksMaterial(count: number){
      const vertMask = h.reprojectUV(vertUV)
     const borderHit = h.isBorder(vertMask.rg);
     material.colorNode = select(borderHit, u.borderColor, instanceColor(colorIn));
+    material.side = THREE.DoubleSide;
     return material
 }
