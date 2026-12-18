@@ -20,7 +20,7 @@ const TransectNotice = () =>{
   const selectTS = usePlotStore(s => s.selectTS)
   return (
     <>
-    {selectTS && <div className="transect-notice">
+    {selectTS && <div className="transect-notice pointer-events-none">
       Transect Select Mode
     </div>}
     </>
