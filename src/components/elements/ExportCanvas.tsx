@@ -62,24 +62,22 @@ const DrawText = (
     height: number,
     textColor:string
 ) => {
-    const { doubleSize, mainTitle,
+    const { doubleSize, mainTitle, textStyle,
     cbarLabels, cbarUnits, cbarLoc, cbarNum: labelNum, includeColorbar} = useImageExportStore.getState()
-
     const {variable, variable2, units, bivariate, valueScales: allValueScales, scalingFactors } = useGlobalStore.getState()
     const valueScales = getValueScales();
     const {cbarStartPos, cbarTop, cbarWidth, cbarHeight} = cbarLocs;
     const transpose = cbarLoc === 'right' || cbarLoc === 'left'
-    const cbarTickSize = doubleSize ? 36 : 18
-    const unitSize = doubleSize ? 52 : 26
-    
+	const sizeScale = doubleSize ? 2 : 1
+	const cbarTickSize = textStyle.tickSize * sizeScale
+	const unitSize = textStyle.labelSize * sizeScale
+
     if (mainTitle){
-        const variableSize = doubleSize ? 72 : 36
-        ctx.fillStyle = textColor
-        ctx.font = `${variableSize}px "Segoe UI"`
+		ctx.fillStyle = textStyle.titleColor ?? textColor
+		ctx.font = `${textStyle.titleSize * sizeScale}px "Segoe UI"`
         ctx.textBaseline = 'middle'
         ctx.fillText(mainTitle, doubleSize ? 40 : 20, doubleSize ? 100 : 50) // MainTitle in top Left
     }
-    
     // ---- WATERMARK ---- //
     const waterMarkSize = doubleSize ? 40 : 20
     ctx.fillStyle = "#888888"
@@ -89,7 +87,7 @@ const DrawText = (
     ctx.fillText("browzarr.io", doubleSize ? 20 : 10, doubleSize ? height - 20 : height - 10) // Watermark
 
     if (includeColorbar){
-        ctx.fillStyle = textColor // Reset from watermark gray
+		ctx.fillStyle = textStyle.cbarColor ?? textColor
         if (bivariate){
             // ---- TickLabels ---- //
             const {size, cbarStartPos: sqX, cbarTop: sqY} = GetBivariateCbarGeometry(width, height)
@@ -113,12 +111,12 @@ const DrawText = (
             ctx.font = `${unitSize}px "Segoe UI"`
             ctx.textAlign = 'center'
             ctx.textBaseline = 'top'
-            ctx.fillText(`${cbarLabels[0]?? variable} [${cbarUnits[0]?? units[0]}]`, sqX + size/2, sqY + size + 6 + cbarTickSize + 8)
+            ctx.fillText(`${cbarLabels[0] || variable} [${cbarUnits[0] || units[0]}]`, sqX + size/2, sqY + size + 6 + cbarTickSize + 8)
             ctx.save()
             ctx.translate(sqX - 12 - cbarTickSize - unitSize, sqY + size/2)
             ctx.rotate(Math.PI / 2)
             ctx.textBaseline = 'top'
-            ctx.fillText(`${cbarLabels[1]?? variable2} [${cbarUnits[1]?? units[1]}]`, 0, 0)
+            ctx.fillText(`${cbarLabels[1] || variable2} [${cbarUnits[1] || units[1]}]`, 0, 0)
             ctx.restore()
             return
         }
@@ -150,7 +148,7 @@ const DrawText = (
         // ---- Cbar Label/Units ---- //
         ctx.font = `bold ${unitSize}px "Segoe UI"`
         ctx.textAlign = 'center'
-        const cbarString = `${cbarLabels[0]?? variable} [${cbarUnits[0]?? units[0]}]`
+		const cbarString = `${cbarLabels[0] || variable} [${cbarUnits[0] || units[0]}]`
         if (transpose){
             const xOffset = cbarLoc === 'right' ? cbarWidth+unitSize/2 : -cbarWidth-unitSize/2
             const rotate = cbarLoc === 'right' ? Math.PI / 2 : -Math.PI / 2
@@ -172,11 +170,11 @@ const DrawComposite = (
     width: number,
     height: number,
     colors: {bgColor: string, textColor: string},
-    animate=false,
+	drawText=true,
 ) => {
 
     const {bgColor, textColor} = colors;
-    const { includeBackground, cbarLoc, includeColorbar} = useImageExportStore.getState()
+	const { includeBackground, cbarLoc, includeColorbar, animate } = useImageExportStore.getState()
     const { bivariate } = useGlobalStore.getState()
     const ctx = compositeCanvas.getContext('2d')
     if (!ctx){return}
@@ -217,7 +215,7 @@ const DrawComposite = (
     }
 
     // ---- TEXT ---- //
-    if (!animate){ // If still image write text onto image
+	if (drawText){ // Video frames get text from a separate overlay
         DrawText(
             ctx,
             {cbarStartPos, cbarTop, cbarWidth, cbarHeight},
@@ -287,6 +285,8 @@ const ExportCanvas = ({show}:{show: boolean}) => {
     },[show])
     useEffect(()=>{
     async function RunExport(){
+		const {previewRequest, setPreviewUrl} = useImageExportStore.getState()
+		useImageExportStore.setState({previewRequest: false})
         if (!show || !enableExport) return;
         if (isExportingRef.current) return; // Don't start a second export while one is running
         isExportingRef.current = true;
@@ -368,7 +368,7 @@ const ExportCanvas = ({show}:{show: boolean}) => {
             isExportingRef.current = false;
         }
 
-        if (animate){
+		if (animate && !previewRequest){
             usePlotStore.setState({animate:false}) // Disable animation if currently active
             const {keyFrames} = useImageExportStore.getState()
             // Snapshot plot state touched by keyframes so it can be restored afterwards
@@ -406,7 +406,7 @@ const ExportCanvas = ({show}:{show: boolean}) => {
                     // ----- RENDER TO CANVAS---- //
                     gl.render(scene, camera);
                     DrawComposite(compositeCanvasRef.current as HTMLCanvasElement, gl, docWidth, docHeight,
-                        {bgColor, textColor}, true
+                        {bgColor, textColor}, false
                     )
 					await WriteCanvasToFfmpeg(compositeCanvasRef.current as HTMLCanvasElement, `frame${i.toString().padStart(4, '0')}.png`, ffmpeg)
                 }
@@ -466,6 +466,7 @@ const ExportCanvas = ({show}:{show: boolean}) => {
             compositeCanvasRef.current.toBlob((blob) => {
                 if(!blob){return}
                 const url = URL.createObjectURL(blob)
+				if (previewRequest) return setPreviewUrl(url)
                 const link = document.createElement('a')
                 link.download = 'browzarr-plot.png'
                 link.href = url
