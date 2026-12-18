@@ -136,7 +136,7 @@ const ExportImageSettings = () => {
                         </Hider>
 
                         <Field label='Resolution'>
-                            <Select value={resMode} onValueChange={v => { setUseCustomRes(v === 'custom'); setDoubleSize(v === 'double') }}>
+                            <Select value={resMode} onValueChange={v => { setUseCustomRes(v === 'custom'); setDoubleSize(v === 'double'); setPreviewExtent(false) }}>
                                 <SelectTrigger className='h-7 w-full'>
                                     <SelectValue />
                                 </SelectTrigger>
@@ -254,7 +254,7 @@ const ExportImageSettings = () => {
                                 Keyframes{keyFrames?.size ? ` (${keyFrames.size})` : ''} <BsBoxArrowRight/>
                             </Button>
                             <div className='flex flex-col gap-2'>
-                                <FieldLabel help='Choose export quality. Preview for fast test renders'>Quality</FieldLabel>
+                                <FieldLabel help='Choose export quality. Draft for fast test renders'>Quality</FieldLabel>
                                 <Switcher className='!mb-0' leftText='Draft' rightText='Final' state={preview} onClick={()=> setPreview(!preview)} />
                             </div>
                         </CollapsibleSection>
