@@ -79,10 +79,15 @@ function useSizeData(
 	const cachedSize = currentSize * 2 / dtype;
 
     const smallCache = cachedSize > cacheSize;
-    const cacheBase = getCacheBase();
-    const variable2Base = variable2 ? getCacheBase(undefined, variable2) : null;
-
     const cachedChunks = useMemo(() => {
+        const axisIndices = plotted.map(dim => dim.dataDim);
+        const pendingMapping = {
+            x: axisIndices.at(-1) as number,
+            y: axisIndices.at(-2) as number,
+            z: axisIndices.at(-3) as number
+        };
+        const cacheBase = getCacheBase(undefined, meta.name, pendingMapping);
+        const variable2Base = variable2 ? getCacheBase(undefined, variable2, pendingMapping) : null;
         let newCachedChunks: string | null = null;
         if (meta && meta.chunks && meta.shape) {
             const chunks = meta.chunks;
