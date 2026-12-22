@@ -247,7 +247,9 @@ export const MetaData = ({ meta, metadata }: Props) => {
     const [displaySpat, setDisplaySpat] = useState(String(Math.floor(kernelSize / 2)));
     const [displayDepth, setDisplayDepth] = useState(String(Math.floor(kernelDepth / 2)));
 	const [dims, setDims] = useState<DimSelection[]>(() => {
-		const { ndSlices, axisMapping } = useZarrStore.getState();
+        const { ndSlices: storedSlices, axisMapping } = useZarrStore.getState();
+        // Links can give a collapsed dim as a plain index instead of a range
+        const ndSlices = (storedSlices as (number | [number, number])[]).map((slice): [number, number] => typeof slice === "number" ? [slice, slice + 1] : slice);
 		const axisDims = [axisMapping.z, axisMapping.y, axisMapping.x].filter(dataDim => dataDim >= 0);
 		if (useGlobalStore.getState().variable === meta.name && ndSlices.length === dimArrays.length) return [
 			...dimArrays.flatMap((_, dataDim) => axisDims.includes(dataDim) ? [] : [{ dataDim, start: ndSlices[dataDim][0], stop: ndSlices[dataDim][0], plotted: false }]),
