@@ -141,6 +141,12 @@ function StoreInitializerInner() {
 			[globalKeys, plotKeys, zarrKeys, colormapKeys, exportkeys, graphKeys].map(keys => (
 				Object.fromEntries(keys.map(key => [key, safeJsonParse(searchParams.get(key))]))))		
 
+        // Default a missing axisMapping to the last three dims. ndSlices has one entry per dim, so its length is the rank
+        if (Array.isArray(zarrStates.ndSlices) && !zarrStates.axisMapping) {
+            const rank = zarrStates.ndSlices.length;
+            zarrStates.axisMapping = { x: rank - 1, y: Math.max(rank - 2, -1), z: Math.max(rank - 3, -1) };
+        }
+
 		const setAllStates = () => {
 			useZarrStore.setState(zarrStates);
 			useGlobalStore.setState(globalStates);

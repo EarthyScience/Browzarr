@@ -251,7 +251,7 @@ export const MetaData = ({ meta, metadata }: Props) => {
 		const axisDims = [axisMapping.z, axisMapping.y, axisMapping.x].filter(dataDim => dataDim >= 0);
 		if (useGlobalStore.getState().variable === meta.name && ndSlices.length === dimArrays.length) return [
 			...dimArrays.flatMap((_, dataDim) => axisDims.includes(dataDim) ? [] : [{ dataDim, start: ndSlices[dataDim][0], stop: ndSlices[dataDim][0], plotted: false }]),
-			...axisDims.map(dataDim => ({ dataDim, start: ndSlices[dataDim][0], stop: ndSlices[dataDim][1] - 1, plotted: true }))
+			...axisDims.map(dataDim => ({ dataDim, start: ndSlices[dataDim][0], stop: (ndSlices[dataDim][1] ?? dimArrays[dataDim].length) - 1, plotted: true }))
 		];
 		return dimArrays.map((array, dataDim) => {
 			const isPlotted = dataDim >= dimArrays.length - 3;
