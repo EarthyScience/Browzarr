@@ -291,9 +291,10 @@ export function GetCurrentArray(overrideStore?: string, overrideVariable?: strin
   }
 }
 
-export function getCacheBase(overrideStore?: string, overrideVariable?: string){
+export function getCacheBase(overrideStore?: string, overrideVariable?: string, overrideMapping?: { x: number, y: number, z: number }){
 	const { variable, idx4D, initStore } = useGlobalStore.getState()
-	const { ndSlices, axisMapping } = useZarrStore.getState()
+	const { ndSlices, axisMapping: storeMapping } = useZarrStore.getState()
+	const axisMapping = overrideMapping ?? storeMapping
 	const scalarIndices = (ndSlices ?? []).flatMap((slice, dim) => typeof slice === "number" ? [`${dim}:${slice}`] : [])
 	const mapping = `x${axisMapping.x}y${axisMapping.y}z${axisMapping.z}`
 	const time = idx4D !== undefined && idx4D !== null ? `time${idx4D}` : ""

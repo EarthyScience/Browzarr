@@ -11,7 +11,7 @@ interface InputProps{
     idx: number;
     units:string;
     useRaw: boolean;
-    setIdx: React.Dispatch<React.SetStateAction<number>>
+    setIdx: (idx: number) => void
 }
 
 function dateToNumber(dateString: string, unit:string) {

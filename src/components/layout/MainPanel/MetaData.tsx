@@ -1,12 +1,9 @@
-import { defaultAttributes, renderAttributes } from "@/components/layout/MetaComponents/Helpers";
-import { Badge, Button, Hider, Input, QuickTip } from "@/components/ui";
+import { AttributesBadge } from "@/components/layout/MetaComponents/Helpers";
+import { Button, Hider, Input, QuickTip } from "@/components/ui";
 import { Field, Group, SwitchField } from "@/components/widgets/SettingFields";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { SliderThumbs } from "@/components/widgets/SliderThumbs";
 import { clearProjectionData } from '@/gpu/textures/ProjectionTexture';
-import { useIsMobile } from '@/hooks';
 import { useAnalysisStore } from '@/stores/AnalysisStore';
 import { useCacheStore } from "@/stores/CacheStore";
 import { useColormapStore } from '@/stores/ColormapStore';
@@ -14,10 +11,11 @@ import { useGlobalStore } from '@/stores/GlobalStore';
 import { usePlotStore } from '@/stores/PlotStore';
 import { useZarrStore } from '@/stores/ZarrStore';
 import { AlertCircle, CheckCircle2, ChevronDown, ChevronRight } from 'lucide-react';
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { BsFillQuestionCircleFill } from "react-icons/bs";
 import { useShallow } from 'zustand/shallow';
-import { ArrayInfo, SecondVariable, SliderGroup } from '../MetaComponents';
+import { ArrayInfo, AxisSlider, SecondVariable, type DimSelection } from '../MetaComponents';
+import { getCacheBase } from "@/lib/helpers";
 
 const formatBytes = (bytes: number): string => {
   if (bytes === 0) return "0 Bytes";
@@ -33,25 +31,11 @@ interface Dimfo {
   dimUnits: (string | null)[];
 }
 
-interface DimContextProps {
-    dimArrays: ArrayLike<number>[];
-    dimNames: string[];
-    dimUnits: (string | null)[];
-    initOffset: number;
-    setActiveDims: React.Dispatch<React.SetStateAction<number>>,
-    setDeactiveDims: React.Dispatch<React.SetStateAction<number>>,
-    removeSelectionDim: (dim: string) => void
-}
-
-const DimContext = createContext<DimContextProps | undefined>(undefined)
-
-export function useDimContext() {
-  const context = useContext(DimContext);
-  if (context === undefined) {
-    throw new Error('useDimContext must be used within an AppProvider');
-  }
-  return context;
-}
+const axisStyles = [
+	{ name: 'z', color: 'text-blue-500' },
+	{ name: 'y', color: 'text-green-500' },
+	{ name: 'x', color: 'text-pink-500' }
+];
 
 type Props = {
   meta: {
@@ -69,7 +53,7 @@ type Props = {
 
 function useSizeData(
     meta: Record<string, any>,
-    selectionInfo: Record<string, any>,
+    plotted: DimSelection[],
     cacheSize: number,
     isBivariate: boolean,
     variable2?: string,
@@ -84,85 +68,54 @@ function useSizeData(
     })));
     const dataShape = meta?.shape as number[] || [];
     const dtype = meta.totalSize ? Math.round(meta.totalSize/dataShape.reduce((a,b) => a * b, 1)) : 4;
-    const sizeData = useMemo(()=>{
-        let prod = 1;
-        const sizes:number[] = [];
-        // ---- Get total Size ----//
-        Array.from(selectionInfo.values() as Iterable<{ plotDim:number, dataDim: number; start: number; stop: number }>).forEach((dimObj) => {
-            const numKey = dimObj.plotDim;
-            if (numKey >= 0){
-                const size = Math.abs((dimObj.stop + 1)- dimObj.start)
-                sizes.push(size)
-                prod *= size
-            }
-        })
-        // ---- Get Texture Counts ---- //
-        const is2D = sizes.length == 2;
-        const texSize = is2D ? maxTextureSize : max3DTextureSize;
-        const texDepths = sizes.map(val => Math.ceil(val/texSize))
-        let texProd = 1;
-        for (const size of sizes){
-            const texCount = Math.ceil(size/texSize);
-            texProd *= texCount;
-        }
-        // ---- Apply Coarsen ---- //
-        if (coarsen){
-            prod /= Math.pow(kernelSize,2)
-            if (!is2D) prod /= kernelDepth
-            prod = Math.round(prod)
-        }
-        
-        return{
-            size: prod * dtype * (isBivariate ? 2 : 1), 
-            texCount:texProd,
-            texDepths
-        }
-    },[selectionInfo, coarsen, kernelSize, kernelDepth, isBivariate])
-
-    const currentSize = sizeData.size;
-    const texCount = sizeData.texCount;
-    const texDepths = sizeData.texDepths;
-    const tooBig = texCount > 12;
-    const cachedSize = useMemo(() => {
-        const cachedSize = currentSize * 2/dtype;
-        return cachedSize;
-    }, [currentSize]);
+	const sizes = plotted.map(dim => Math.abs(dim.stop + 1 - dim.start));
+	const is2D = sizes.length === 2;
+	const texDepths = sizes.map(size => Math.ceil(size / (is2D ? maxTextureSize : max3DTextureSize)));
+	const texCount = texDepths.reduce((a, b) => a * b, 1);
+	let elementCount = sizes.reduce((a, b) => a * b, 1);
+	if (coarsen) elementCount = Math.round(elementCount / kernelSize ** 2 / (is2D ? 1 : kernelDepth));
+	const currentSize = elementCount * dtype * (isBivariate ? 2 : 1);
+	const tooBig = texCount > 12;
+	const cachedSize = currentSize * 2 / dtype;
 
     const smallCache = cachedSize > cacheSize;
-    let cacheBase = `${initStore}_${meta.name}`;
-
     const cachedChunks = useMemo(() => {
+        const axisIndices = plotted.map(dim => dim.dataDim);
+        const pendingMapping = {
+            x: axisIndices.at(-1) as number,
+            y: axisIndices.at(-2) as number,
+            z: axisIndices.at(-3) as number
+        };
+        const cacheBase = getCacheBase(undefined, meta.name, pendingMapping);
+        const variable2Base = variable2 ? getCacheBase(undefined, variable2, pendingMapping) : null;
         let newCachedChunks: string | null = null;
         if (meta && meta.chunks && meta.shape) {
             const chunks = meta.chunks;
             const slices: Record<string, number>[] = Array.from({length: 3}).map(() => ({start: 0, end: 1}))
-            Array.from(selectionInfo.values() as Iterable<{ plotDim:number, dataDim: number; start: number; stop: number }>).forEach((dimObj)=>{
-                const numKey = dimObj.plotDim
-                if (numKey < 0) return;
-                const idx = dimObj.dataDim;
-                const chunkSize = chunks[idx]
-                slices[numKey] = {
-                    start: Math.floor(dimObj.start/chunkSize), 
-                    end: Math.ceil(dimObj.stop/chunkSize)
-                }
-            })
+			plotted.forEach(({ dataDim, start, stop }, plotDim) => {
+				slices[plotDim] = {
+					start: Math.floor(start / chunks[dataDim]),
+					end: Math.ceil(stop / chunks[dataDim])
+				}
+			})
             const [zDim, yDim, xDim] = slices;
             let accum = 0;
             let total = 0;
             for (let z = zDim.start; z < zDim.end; z++) {
                 for (let y = yDim.start; y < yDim.end; y++) {
                     for (let x = xDim.start; x < xDim.end; x++) {
-                        if (isBivariate) total = total + 2;
-                        else total++;
-                        if (cache.get(`${cacheBase}_chunk_z${z}_y${y}_x${x}`)?.complete) accum++;
-                        if (variable2 && cache.get(`${initStore}_${variable2}_chunk_z${z}_y${y}_x${x}`)?.complete) accum++
+                        total++;
+                        if (isBivariate)total++;
+                        const suffix = `_chunk_z${z}_y${y}_x${x}`;
+                        if (cache.get(cacheBase + suffix)?.complete) accum++;
+                        if (variable2Base && cache.get(variable2Base + suffix)?.complete) accum++
                     }
                 }
             }
             if (total > 0 && accum > 0)  newCachedChunks = `${accum}/${total}`;
         }
         return newCachedChunks;
-      }, [meta, cache, initStore, selectionInfo, isBivariate, variable2]);
+      }, [meta, cache, initStore, plotted, isBivariate, variable2]);
     
     return {
         currentSize,
@@ -176,26 +129,17 @@ function useSizeData(
 }
 
 function MetaInfo({
-    tooBig,
-    meta,
-    cacheSize,
-    cachedSize,
-    cachedChunks,
-    currentSize,
-    texCount,
-    smallCache,
-    setCacheSize
+	sizeData,
+	meta,
+	cacheSize,
+	setCacheSize
 }: {
-    tooBig: boolean;
-    meta: Record<string, any>;
-    cacheSize: number,
-    cachedSize: number,
-    cachedChunks: string,
-    currentSize: number;
-    texCount: number;
-    smallCache: boolean;
-    setCacheSize: React.Dispatch<React.SetStateAction<number>>;
+	sizeData: ReturnType<typeof useSizeData>;
+	meta: Record<string, any>;
+	cacheSize: number;
+	setCacheSize: React.Dispatch<React.SetStateAction<number>>;
 }) {
+	const { tooBig, cachedSize, cachedChunks, currentSize, texCount, smallCache } = sizeData;
     const maxSize = useCacheStore(s => s.maxSize);
     const compress = useZarrStore(s => s.compress);
     return(
@@ -266,7 +210,6 @@ function MetaInfo({
 
 export const MetaData = ({ meta, metadata }: Props) => {
     // --- STATES --- //
-    const isMobile = useIsMobile();
     const { dimArrays, dimNames, dimUnits } = useMemo(() => ({
         dimArrays: (meta?.dimInfo?.dimArrays ?? []).map((a) => Array.from(a)),
         dimNames: meta?.dimInfo?.dimNames ?? [],
@@ -281,11 +224,10 @@ export const MetaData = ({ meta, metadata }: Props) => {
     const { maxSize, setMaxSize } = useCacheStore(useShallow(s => ({
         maxSize: s.maxSize, setMaxSize: s.setMaxSize
     })))
-    const {  compress, coarsen, kernelSize, kernelDepth, ndSlices,
+    const {  compress, coarsen, kernelSize, kernelDepth,
         setCompress, setCoarsen, setKernelSize, setKernelDepth, ReFetch } = useZarrStore(
     useShallow(s => ({
         compress: s.compress, coarsen: s.coarsen, kernelSize: s.kernelSize, kernelDepth: s.kernelDepth,
-        ndSlices: s.ndSlices,
         setCompress: s.setCompress, setCoarsen: s.setCoarsen, setKernelSize: s.setKernelSize, setKernelDepth: s.setKernelDepth,
         ReFetch: s.ReFetch
     })))
@@ -304,57 +246,56 @@ export const MetaData = ({ meta, metadata }: Props) => {
     // --- Coarsen Values --- //
     const [displaySpat, setDisplaySpat] = useState(String(Math.floor(kernelSize / 2)));
     const [displayDepth, setDisplayDepth] = useState(String(Math.floor(kernelDepth / 2)));
-    // --- Selected Dim-Data --- //
-    const [selectionInfo, setSelectionInfo] = useState<Map<string, any>>(new Map())
-    const updateSelectionInfo = useCallback((dim: string, dimObj: Record<string,any> ) => {
-        setSelectionInfo(prev => {
-            const newSelectionInfo = new Map(prev)
-            newSelectionInfo.set(dim, dimObj)
-            return newSelectionInfo
-        })
-    },[setSelectionInfo])
-    const removeSelectionDim = useCallback((dim: string) =>{
-        setSelectionInfo(prev => {
-            const newSelectionInfo = new Map(prev)
-            newSelectionInfo.delete(dim)
-            return newSelectionInfo
-        })
-    },[setSelectionInfo])
-     // --- Size States --- //
-    const sizeData = useSizeData(meta, selectionInfo, cacheSize, isBivariate, variable2);
-    const smallCache = sizeData.smallCache;
-    // --- Dim States --- //
-    const [deactiveDims, setDeactiveDims] = useState(Math.max(0, dataLength - 3))
-    const [activeDims, setActiveDims] = useState(Math.min(dataLength, 3))
-    const [collapsedOpen, setCollapsedOpen] = useState(false)
-    // --- Context States --- //
-    const initOffset = Math.max(0, dataLength - 3);
-    const contextValue = useMemo(
-        () => ({ dimArrays, dimNames, dimUnits, initOffset, setActiveDims, setDeactiveDims, removeSelectionDim }),
-        [dimArrays, dimNames, dimUnits, initOffset, setActiveDims, setDeactiveDims, removeSelectionDim]
-    );
-    // --- Ready Checkers --- //
-    const [duplicateWarning, setDuplicateWarning] = useState<string | undefined>()
-    useEffect(()=>{
-        const dims = Array.from(selectionInfo.values()).map(obj => obj.dataDim)
-        const duplicates = dims.filter((item, index) => dims.indexOf(item) !== index).map(val => dimNames[val]);
-        if (duplicates.length) setDuplicateWarning(`${duplicates}`)
-        else if(duplicateWarning) setDuplicateWarning(undefined)
-    },[selectionInfo, dimNames])
+	const [dims, setDims] = useState<DimSelection[]>(() => {
+        const { ndSlices: storedSlices, axisMapping } = useZarrStore.getState();
+        // Links can give a collapsed dim as a plain index instead of a range
+        const ndSlices = (storedSlices as (number | [number, number])[]).map((slice): [number, number] => typeof slice === "number" ? [slice, slice + 1] : slice);
+		const axisDims = [axisMapping.z, axisMapping.y, axisMapping.x].filter(dataDim => dataDim >= 0);
+		if (useGlobalStore.getState().variable === meta.name && ndSlices.length === dimArrays.length) return [
+			...dimArrays.flatMap((_, dataDim) => axisDims.includes(dataDim) ? [] : [{ dataDim, start: ndSlices[dataDim][0], stop: ndSlices[dataDim][0], plotted: false }]),
+			...axisDims.map(dataDim => ({ dataDim, start: ndSlices[dataDim][0], stop: (ndSlices[dataDim][1] ?? dimArrays[dataDim].length) - 1, plotted: true }))
+		];
+		return dimArrays.map((array, dataDim) => {
+			const isPlotted = dataDim >= dimArrays.length - 3;
+			return { dataDim, start: 0, stop: isPlotted ? array.length - 1 : 0, plotted: isPlotted };
+		});
+	});
+	const plotted = useMemo(() => dims.filter(dim => dim.plotted), [dims]);
+	const updateDim = (slot: number, patch: Partial<DimSelection>) => setDims(prev => prev.map((dim, index) => {
+		if (index === slot) return { ...dim, ...patch };
+		if (patch.dataDim === undefined || dim.dataDim !== patch.dataDim) return dim;
+		const { dataDim } = prev[slot];
+		return { ...dim, dataDim, start: 0, stop: dim.plotted ? dimArrays[dataDim].length - 1 : 0 };
+	}));
+	const sizeData = useSizeData(meta, plotted, cacheSize, isBivariate, variable2);
+	const [collapsedOpen, setCollapsedOpen] = useState(false)
+	const collapsedCount = dims.length - plotted.length;
+	const axes = axisStyles.slice(plotted.length === 3 ? 0 : 1);
+	const sliders = (isPlotted: boolean) => {
+		const group = dims.flatMap((dim, slot) => dim.plotted === isPlotted ? [{ dim, slot }] : []);
+		const canShrink = isPlotted ? plotted.length === 3 : plotted.length < 3;
+		return group.map(({ dim, slot }, index) => (
+			<AxisSlider
+				key={slot}
+				dim={dim}
+				axis={isPlotted ? axes[index] : undefined}
+				removable={canShrink && index === group.length - 1}
+				dimNames={dimNames}
+				dimArrays={dimArrays}
+				dimUnits={dimUnits}
+				onChange={patch => updateDim(slot, patch)}
+			/>
+		));
+	};
 
     // --- PLOT FUNCTION --- //
     function handlePlot(){
         setDimArrays(dimArrays);
         setDimNames(dimNames);
         setDimUnits(dimUnits);
-        let ndSlices:[number, number][] = Array.from({length: dataLength})
-        let axisIdices = Array.from({length: activeDims})
-        Array.from(selectionInfo.values()).forEach((dimObj) => {
-            const numKey = dimObj.plotDim
-            const dimLoc = dimObj.dataDim
-            if ( numKey >= 0 ) axisIdices[numKey] = dimLoc; 
-            ndSlices[dimLoc] = [dimObj.start, dimObj.stop + 1]
-        })
+		const ndSlices: [number, number][] = Array.from({length: dataLength})
+		dims.forEach(dim => { ndSlices[dim.dataDim] = [dim.start, dim.stop + 1] })
+		const axisIdices = plotted.map(dim => dim.dataDim)
         const axisMapping = {
             x: axisIdices.at(-1) as number, 
             y: axisIdices.at(-2) as number,
@@ -379,37 +320,7 @@ export const MetaData = ({ meta, metadata }: Props) => {
                 <div className="flex flex-col gap-3 w-full min-w-0">
                     <div className="flex items-center gap-2">
                         <b className="text-base">{`${meta.long_name ?? meta.name ?? ''} `}</b>
-                        {isMobile ? (
-                            <Dialog>
-                            <DialogTrigger className="cursor-pointer" asChild>
-                                <Badge variant="default" className="block">Attributes</Badge>
-                            </DialogTrigger>
-                            <DialogContent className="metadata-dialog">
-                                <DialogHeader>
-                                <DialogTitle>Attributes</DialogTitle>
-                                <DialogDescription className="sr-only">Metadata Information for variable</DialogDescription>
-                                </DialogHeader>
-                                <div className="max-h-[60vh] text-[12px] overflow-y-auto break-words p-0">
-                                <div className="grid grid-cols-1 md:grid-cols-[max-content_1fr] gap-x-1 gap-y-[6px]">
-                                    {renderAttributes(metadata, defaultAttributes)}
-                                </div>
-                                </div>
-                            </DialogContent>
-                            </Dialog>
-                        ) : (
-                            <Popover>
-                            <PopoverTrigger className="cursor-pointer" asChild>
-                                <Badge variant="default" className="block">Attributes</Badge>
-                            </PopoverTrigger>
-                            <PopoverContent
-                                data-meta-popover
-                                className="w-[300px] max-h-[50vh] overflow-y-auto"
-                                align="center"
-                            >
-                                {renderAttributes(metadata, defaultAttributes)}
-                            </PopoverContent>
-                            </Popover>
-                        )}
+						<AttributesBadge metadata={metadata} />
                     </div>
                     <SecondVariable dataShape={dataShape} isBivariate={isBivariate} setIsBivariate={setIsBivariate}/>
                     <div className="grid grid-cols-2 items-center gap-x-4">
@@ -456,19 +367,9 @@ export const MetaData = ({ meta, metadata }: Props) => {
                             </Field>
                         </Group>
                     </Hider>
-                    <MetaInfo
-                        tooBig={sizeData.tooBig} 
-                        setCacheSize={setCacheSize} 
-                        meta={meta} 
-                        cacheSize={cacheSize}
-                        cachedSize={sizeData.cachedSize} 
-                        cachedChunks={sizeData.cachedChunks || ''}
-                        currentSize={sizeData.currentSize}
-                        texCount={sizeData.texCount}
-                        smallCache={smallCache}
-                    />
+					<MetaInfo sizeData={sizeData} meta={meta} cacheSize={cacheSize} setCacheSize={setCacheSize} />
                     <Button
-                        disabled={smallCache || Boolean(duplicateWarning)}
+                        disabled={sizeData.smallCache}
                         variant={'pink'}
                         className="w-full cursor-pointer shadow-sm"
                         onClick={handlePlot}
@@ -478,26 +379,21 @@ export const MetaData = ({ meta, metadata }: Props) => {
                 </div>
             </div>
             <span className="mt-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Active Dimensions</span>
-            <div className='warn-box' style={{display: duplicateWarning ? '' : 'none'}}>
-                <b>{duplicateWarning}</b> set to multiple dimensions
+			<div className='grid gap-2'>{sliders(true)}</div>
+            <div className="mt-6 mb-2" style={{display: collapsedCount ? '' : 'none'}}>
+                <button
+                onClick={() => setCollapsedOpen((o) => !o)}
+                className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                >
+                    {collapsedOpen ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                    Collapsed Dimensions
+                <span className="ml-1 text-muted-foreground/60 text-xs font-normal bg-muted px-1.5 py-0.5 rounded-full">{collapsedCount}</span>
+                </button>
+                <Hider show={collapsedOpen} className='ml-4'>
+                    <div className='grid gap-2'>{sliders(false)}</div>
+
+                </Hider>
             </div>
-            <DimContext.Provider value={contextValue} >
-                <SliderGroup dimCount={activeDims} collapsed={false} canShrink={activeDims == 3} updateSelectionInfo={updateSelectionInfo}/>
-                <div className="mt-6 mb-2" style={{display: deactiveDims ? '' : 'none'}}>
-                    <button
-                    onClick={() => setCollapsedOpen((o) => !o)}
-                    className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-                    >
-                        {collapsedOpen ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
-                        Collapsed Dimensions
-                    <span className="ml-1 text-muted-foreground/60 text-xs font-normal bg-muted px-1.5 py-0.5 rounded-full">{deactiveDims}</span>
-                    </button>
-                    <Hider show={collapsedOpen} className='ml-4'>
-                        <SliderGroup dimCount={deactiveDims} collapsed={true} canShrink={activeDims < 3} updateSelectionInfo={updateSelectionInfo}/>
-                    </Hider>
-                </div>
-                
-            </DimContext.Provider>
         </div>
     )
 }

@@ -1,3 +1,8 @@
+import { Badge } from '@/components/ui';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { useIsMobile } from '@/hooks';
+
 export function renderAttributes(
   data: Record<string, any> = {},
   defaultAttributes: string[] = []
@@ -42,3 +47,32 @@ export const defaultAttributes = [
     "units",
     "_ARRAY_DIMENSIONS"
 ]
+
+export const AttributesBadge = ({ metadata }: { metadata?: Record<string, any> }) => {
+	const isMobile = useIsMobile();
+	if (!metadata) return null;
+	const badge = <Badge variant="default" className="block">Attributes</Badge>;
+	return isMobile ? (
+		<Dialog>
+			<DialogTrigger className="cursor-pointer" asChild>{badge}</DialogTrigger>
+			<DialogContent className="metadata-dialog">
+				<DialogHeader>
+					<DialogTitle>Attributes</DialogTitle>
+					<DialogDescription className="sr-only">Metadata Information for variable</DialogDescription>
+				</DialogHeader>
+				<div className="max-h-[60vh] text-[12px] overflow-y-auto break-words p-0">
+					<div className="grid grid-cols-1 md:grid-cols-[max-content_1fr] gap-x-1 gap-y-[6px]">
+						{renderAttributes(metadata, defaultAttributes)}
+					</div>
+				</div>
+			</DialogContent>
+		</Dialog>
+	) : (
+		<Popover>
+			<PopoverTrigger className="cursor-pointer" asChild>{badge}</PopoverTrigger>
+			<PopoverContent data-meta-popover className="w-[300px] max-h-[50vh] overflow-y-auto" align="center">
+				{renderAttributes(metadata, defaultAttributes)}
+			</PopoverContent>
+		</Popover>
+	);
+};
