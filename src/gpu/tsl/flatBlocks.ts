@@ -1,12 +1,12 @@
 import {
-    bool, float, Fn, positionGeometry, positionLocal,
+    bool, float, Fn,
     select,
     varying, vec2, vec3, vec4
 } from 'three/tsl';
 import * as THREE from 'three/webgpu';
 import * as h from './utils/commonHelpers';
 import * as u from './utils/uniforms';
-import { instanceColor, instanceUV, sampleBlockStrength } from './utils/blockHelpers';
+import { instanceColor, instanceUV, orientBlock, sampleBlockStrength } from './utils/blockHelpers';
 
 const getUVs = Fn(([thisUV, isValid] : [any, any]) =>{
     const instanceUV = thisUV.toVar();
@@ -39,10 +39,12 @@ export function createFlatBlocksMaterial(count: number){
     const {localCoord, textureIdx} = h.getLocalCoord(newV)
     const {strength, isNan, colorIn} = sampleBlockStrength(localCoord, textureIdx);
     const heightFactor = strength.sub(u.displaceZero).mul(u.displacement);
-    const scaledPosition = vec3(
-        positionLocal.x, positionLocal.y, positionLocal.z.mul(heightFactor)
-    )
-    const newPos = scaledPosition.add(vec3(position, 0));
+    const {position: newPos, offset} = orientBlock({
+        base: vec3(position, 0),
+        axes: [vec3(1, 0, 0), vec3(0, 0, 1), vec3(0, 1, 0)],
+        size: vec2(1),
+        heightFactor,
+    });
     const clipped = strength.greaterThan(u.threshold.y)
             .or(strength.lessThan(u.threshold.x))
             .or(isValid.not())
@@ -51,7 +53,7 @@ export function createFlatBlocksMaterial(count: number){
     material.positionNode = select(clipped.or(masked), vec3(0), newPos);
     const aspect = width.toFloat().div(height);
     const gridExtent = vec2(2, float(2).div(aspect));
-    const vertUV = varying(thisUV.add(positionGeometry.xy.div(gridExtent))).toVar();
+    const vertUV = varying(thisUV.add(offset.div(gridExtent))).toVar();
     // fragment stage
      const vertMask = h.reprojectUV(vertUV)
     const borderHit = h.isBorder(vertMask.rg);

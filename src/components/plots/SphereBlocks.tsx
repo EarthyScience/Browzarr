@@ -8,6 +8,7 @@ import { useEffect, useMemo } from 'react';
 import * as THREE from 'three/webgpu';
 import { useShallow } from 'zustand/shallow';
 import { createSphereBlocksMaterial } from '@/gpu/tsl/sphereBlocks';
+import { createBlockGeometry } from '@/gpu/tsl/utils/blockHelpers';
 const SphereBlocks = () => {
     const { nanColor, nanTransparency, colorScale} = usePlotStore(useShallow(s => ({
         nanColor: s.nanColor, nanTransparency: s.nanTransparency, colorScale: s.colorScale
@@ -24,13 +25,7 @@ const SphereBlocks = () => {
         u.displacementResolution.value = new THREE.Vector2(width,height);
         return count
     },[width, height])
-    const geometry = useMemo(()=>{
-        const sqWidth = Math.PI*2;
-        const boxHeight = 0.05;
-        const geo = new THREE.BoxGeometry(sqWidth/width, boxHeight, sqWidth/height/2);
-        geo.translate(0, boxHeight / 2, 0);
-        return geo
-    },[width, height])
+    const geometry = useMemo(()=> createBlockGeometry(2*Math.PI/width, Math.PI/height),[width, height])
     const material = useMemo(()=>createSphereBlocksMaterial(), [colorScale])
     const mesh = useMemo(()=>{
         const newMesh = new THREE.Mesh(geometry, material)

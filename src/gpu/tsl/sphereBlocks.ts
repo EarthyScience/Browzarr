@@ -1,13 +1,12 @@
 import {
-    bool, cos, cross, Fn, If,
-    mat3, normalize, positionLocal,
-    positionWorld, select, sin, texture,
+    bool, cos, cross, Fn, fract, If,
+    normalize, positionWorld, select, sin, texture,
     vec2, vec3, vec4
 } from 'three/tsl';
 import * as THREE from 'three/webgpu';
 import * as h from './utils/commonHelpers';
 import * as u from './utils/uniforms';
-import { instanceColor, instanceUV, sampleBlockStrength } from './utils/blockHelpers';
+import { instanceColor, instanceUV, orientBlock, sampleBlockStrength } from './utils/blockHelpers';
 
 const giveLonLat = Fn(([inUV] : [any])=>{
     const longitude = inUV.x.mul( u.lonBounds.y.sub( u.lonBounds.x ) ).add( u.lonBounds.x );
@@ -27,19 +26,18 @@ const givePosition = Fn(([lonlat] : [any])=>{
 	return vec4( x, y, z, cosLat );
 })
 
-const getSpherePosition= Fn(([instanceUV] : [any]) =>{
-    const lonlat = giveLonLat(instanceUV);
-    const sp = givePosition(lonlat);
-    return sp
-})
+// Same result as h.giveMaskUV, without going through the sphere position. giveLonLat negates longitude, so undo that
+const lonLatToMaskUV = (lonlat: any) => vec2(
+    fract(lonlat.x.negate().div(2 * Math.PI).add(0.5)),
+    lonlat.y.div(Math.PI).add(0.5),
+)
 
-const getOrientation = Fn(([spherePosition] : [any])=>{
-    const normal = normalize(spherePosition);
-    const tangent = normalize(cross(vec3(0, 1, 0), normal));
-    const bitangent = cross(normal, tangent);
-    const orientation = mat3(tangent, normal, bitangent);
-    return orientation
-})
+// Width, height and depth axes of a block. normal must be unit length
+const getAxes = (normal: any): [any, any, any] => {
+    const tangent = normalize(cross(vec3(0, 1, 0), normal)).toVar();
+    const bitangent = cross(normal, tangent).toVar();
+    return [tangent, normal, bitangent]
+}
 
 export function createSphereBlocksMaterial(){
     const thisUV = instanceUV()
@@ -50,24 +48,25 @@ export function createSphereBlocksMaterial(){
     material.side = THREE.DoubleSide;
 
     // --- VERTEX --- //
-    const position = getSpherePosition(thisUV);
+    const lonlat = giveLonLat(thisUV).toVar();
+    const position = givePosition(lonlat).toVar();
     const newV = select(u.remapBorders, texture(u.remapTexture, h.realCoords(thisUV.xy)), thisUV);
     const instanceUVVar = newV.toVar();
     const {localCoord, textureIdx} = h.getLocalCoord(instanceUVVar.xy)
     const {strength, isNan, colorIn} = sampleBlockStrength(localCoord, textureIdx);
     const heightFactor = strength.sub(u.displaceZero).mul(u.displacement);
-    const scaledPosition = vec3(
-        positionLocal.x.mul(position.w).mul(u.widthFactor),
-        positionLocal.y.mul(heightFactor),
-        positionLocal.z.mul(u.vertFactor),
-    ).toVar();
-    const orientation = getOrientation(position.xyz);
-    const newPos = position.xyz.add(orientation.mul(scaledPosition));
+    const {position: newPos} = orientBlock({
+        base: position.xyz,
+        axes: getAxes(position.xyz),
+        size: vec2(position.w.mul(u.widthFactor), u.vertFactor),
+        heightFactor,
+    });
     const clipped = strength.greaterThan(u.threshold.y)
             .or(strength.lessThan(u.threshold.x))
             .or(isNan)
 
-    const masked = h.maskOut(h.giveMaskUV(position.xyz))
+    // The UV must be a variable declared before maskOut's If. Otherwise lonlat is first emitted inside that branch, and is unset when no mask is used
+    const masked = Fn(() => h.maskOut(lonLatToMaskUV(lonlat).toVar()))()
     material.positionNode = select(clipped.or(masked), vec3(0), newPos);
 
     // --- Frag --- //

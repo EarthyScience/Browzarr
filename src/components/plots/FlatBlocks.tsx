@@ -9,6 +9,7 @@ import { useMemo, useEffect } from 'react';
 import * as THREE from 'three/webgpu';
 import { useShallow } from 'zustand/shallow';
 import { createFlatBlocksMaterial } from '@/gpu/tsl/flatBlocks';
+import { createBlockGeometry } from '@/gpu/tsl/utils/blockHelpers';
 const FlatBlocks = () => {
     const {flipY, dataShape, axisDimArrays, remapTexture} = useGlobalStore(useShallow(s => ({
         flipY: s.flipY, dataShape: s.dataShape, axisDimArrays: s.axisDimArrays, 
@@ -40,14 +41,7 @@ const FlatBlocks = () => {
             u.displacementResolution.value = new THREE.Vector2(width,height);
             return count
         },[width, height])
-    const geometry = useMemo(()=>{
-        const sqWidth = 2;
-        const aspect = width/height
-        const boxHeight = 0.05;
-        const geo = new THREE.BoxGeometry(sqWidth/width, sqWidth/height/aspect, boxHeight);
-        geo.translate(0, 0, boxHeight / 2,);
-        return geo
-    },[width, height])
+    const geometry = useMemo(()=> createBlockGeometry(2/width, 2/width),[width, height]) // Cells are square
     const material = useMemo(()=>{
         const m = createFlatBlocksMaterial(count);
         m.depthWrite = true;

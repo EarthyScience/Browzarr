@@ -1,6 +1,63 @@
-import { clamp, float, Fn, instanceIndex, mix, varying, vec2, vec4 } from 'three/tsl';
+import {
+    cameraPosition, cameraProjectionMatrix, cameraWorldMatrix,
+    clamp, dot, float, Fn, instanceIndex, int, max, min, mix,
+    modelWorldMatrixInverse, positionGeometry, select, varying, vec2, vec4
+} from 'three/tsl';
+import * as THREE from 'three/webgpu';
 import * as h from './commonHelpers';
 import * as u from './uniforms';
+
+// Block height for a heightFactor of 1
+const BLOCK_HEIGHT = 0.05;
+
+export const createBlockGeometry = (width: number, depth: number) => {
+    const x = width / 2;
+    const z = depth / 2;
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array([
+        x, 1, z,
+        x, 1, -z,
+        -x, 1, -z,
+        -x, 1, z,
+        x, 0, z,
+        x, 0, -z,
+        -x, 0, z,
+    ]), 3));
+    geometry.setIndex([
+        0, 1, 2, 0, 2, 3, // +y
+        0, 4, 5, 0, 5, 1, // +x
+        0, 3, 6, 0, 6, 4, // +z
+    ]);
+    return geometry;
+}
+
+export const orientBlock = ({ base, axes, size, heightFactor }: { base: any, axes: [any, any, any], size: any, heightFactor: any }) => {
+    const [widthAxis, heightAxis, depthAxis] = axes;
+    const height = heightFactor.mul(BLOCK_HEIGHT);
+    const low = min(height, float(0));
+    const high = max(height, float(0));
+    const center = base.add(heightAxis.mul(low.add(high).mul(0.5)));
+
+    // Orthographic view rays are parallel, so every block uses the camera's direction instead of its position
+    const isOrtho = cameraProjectionMatrix.element(int(3)).w.equal(1);
+    const localCamera = modelWorldMatrixInverse.mul(vec4(cameraPosition, 1)).xyz;
+    const localDirection = modelWorldMatrixInverse.mul(vec4(cameraWorldMatrix.element(int(2)).xyz, 0)).xyz;
+    const toCamera = select(isOrtho, localDirection, localCamera.sub(center)).toVar();
+
+    const facing = (axis: any) => select(dot(toCamera, axis).lessThan(0), float(-1), float(1));
+    const corner = positionGeometry;
+    const offset = vec2(
+        corner.x.mul(facing(widthAxis)),
+        corner.z.mul(facing(depthAxis)),
+    ).mul(size).toVar();
+    const top = select(dot(toCamera, heightAxis).lessThan(0), corner.y.oneMinus(), corner.y);
+
+    const position = base
+        .add(widthAxis.mul(offset.x))
+        .add(heightAxis.mul(mix(low, high, top)))
+        .add(depthAxis.mul(offset.y));
+    return { position, offset };
+}
 
 // Center UV of this instance's cell in the displacement grid
 export const instanceUV = Fn(() => {
