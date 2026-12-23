@@ -1,611 +1,247 @@
 "use client";
 
-import { useAnalysisStore } from '@/stores/AnalysisStore';
-import { useGlobalStore } from '@/stores/GlobalStore';
-import { usePlotStore } from '@/stores/PlotStore';
-import { useZarrStore } from '@/stores/ZarrStore';
-import { useImageExportStore } from '@/stores/ImageExportStore';
-import React, {useState, useMemo} from 'react'
-import { useShallow } from 'zustand/shallow'
+import React, { useEffect, useMemo, useState } from 'react'
+import * as THREE from 'three/webgpu'
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineSegments2 } from 'three/addons/lines/webgpu/LineSegments2.js';
-import { useFrame } from '@react-three/fiber';
+import { useFrame, type ThreeElements } from '@react-three/fiber';
+import { useShallow } from 'zustand/shallow'
+import { useAnalysisStore } from '@/stores/AnalysisStore';
+import { useGlobalStore } from '@/stores/GlobalStore';
+import { useImageExportStore } from '@/stores/ImageExportStore';
+import { usePlotStore } from '@/stores/PlotStore';
+import { useZarrStore } from '@/stores/ZarrStore';
+import { useAxisIndices, useDimAxis } from '@/hooks';
 import { parseLoc, coarsenFlatArray } from '@/lib/helpers';
 import { useCSSVariable } from '../ui';
-import { useAxisIndices, useDimAxis } from '@/hooks';
-import * as THREE from 'three/webgpu'
 import { CanvasText } from './utils/CanvasText';
-const AXIS_CONSTANTS = {
-  INITIAL_RESOLUTION: 7,
-  MAX_RESOLUTION: 20,
-  MIN_RESOLUTION: 1,
-  PC_GLOBAL_SCALE_DIVISOR: 500,
-  LINE_WIDTH: 2.0,
-  TICK_LENGTH_FACTOR: 0.05,
-  TICK_FONT_SIZE_FACTOR: 0.05,
-  TITLE_FONT_SIZE_FACTOR: 0.08,
-  CONTROL_FONT_SIZE_FACTOR: 0.15,
-  X_TITLE_OFFSET_FACTOR: 0.15,
-  Y_TITLE_OFFSET_FACTOR: 0.325,
-  Z_TITLE_OFFSET_FACTOR: 0.15,
-};
 
-const CubeAxis = ({flipX, flipY, flipDown}: {flipX: boolean, flipY: boolean, flipDown: boolean}) =>{
-  const {axisDimArrays, axisDimNames, axisDimUnits, dataShape, shape} = useGlobalStore(useShallow(s => s))
-  const revY = useGlobalStore(useShallow(s => s.flipY))
-  const {xRange, yRange, zRange, plotType, timeScale, animProg, zSlice, ySlice, xSlice, coarsen} = usePlotStore(useShallow(s => s))
-  const {hideAxis, hideAxisControls} = useImageExportStore(useShallow(s => s))
-  const {xIdx, yIdx, zIdx} = useAxisIndices()
-  const dimSlices = useMemo(()=> {
-    let slices = [
-      axisDimArrays[zIdx]?.slice(zSlice[0], zSlice[1] ? zSlice[1] : undefined) ?? [],
-      revY ? axisDimArrays[yIdx]?.slice(ySlice[0], ySlice[1] ? ySlice[1] : undefined).reverse() ?? [] : axisDimArrays[yIdx]?.slice(ySlice[0], ySlice[1] ? ySlice[1] : undefined) ?? [],
-      axisDimArrays[xIdx]?.slice(xSlice[0], xSlice[1] ? xSlice[1] : undefined) ?? [],
-    ] 
-    if (coarsen) {
-      const {kernelDepth, kernelSize} = useZarrStore.getState()
-      slices = slices.map((val, idx) => coarsenFlatArray(val, (idx === 0 ? kernelDepth : kernelSize)))
-    }
-    return slices
-  },[revY, axisDimArrays, zSlice, ySlice, xSlice, coarsen, xIdx, yIdx, zIdx])
-  const dimLengths = dimSlices.map(val => val.length)
-  const [xResolution, setXResolution] = useState<number>(AXIS_CONSTANTS.INITIAL_RESOLUTION)
-  const [yResolution, setYResolution] = useState<number>(AXIS_CONSTANTS.INITIAL_RESOLUTION)
-  const [zResolution, setZResolution] = useState<number>(AXIS_CONSTANTS.INITIAL_RESOLUTION)
-  const [timeResolution, setTimeResolution] = useState(0);
-  const isTimeCompatible = axisDimUnits[zIdx]?.toLowerCase().includes('since')
+const INITIAL_RESOLUTION = 7;
+const MAX_RESOLUTION = 20;
+const MIN_RESOLUTION = 1;
+const MAX_TIME_RESOLUTION = 3;
+const LINE_WIDTH = 2;
+const TICK_LENGTH = 0.05;
+const EDGE_GAP = TICK_LENGTH / 2; // Gap between the plot and its axes. Lines overhang by this much so they meet at corners
+const TITLE_SIZE = 0.08;
+const BUTTON_SIZE = 0.15;
+const PC_GLOBAL_SCALE_DIVISOR = 500;
+const FULL_RANGE = [-1, 1];
 
-  const isPC = useMemo(()=>plotType == 'point-cloud',[plotType])
-  const globalScale = isPC ? dataShape[2]/AXIS_CONSTANTS.PC_GLOBAL_SCALE_DIVISOR : 1
-  const [verboseTime, setVerboseTime] = useState(false)
-
-  const depthRatio = useMemo(()=> dataShape[0]/dataShape[2]*timeScale, [timeScale, dataShape]);
-  const shapeRatio = useMemo(()=>shape.y/shape.x, [shape])
-  const timeRatio = useMemo(()=>Math.max(shape.z/shape.x * 2, 2),[shape]);
-  const secondaryColor = useCSSVariable('--text-plot') //replace with needed variable
-  const {colorHex, colorString} = useMemo(()=>{
-    if (!secondaryColor){return {}}
-    const col = new THREE.Color(secondaryColor) 
-    return {colorHex: col.getHex(), colorString: `#${col.getHexString()}`}
-  },[secondaryColor])
-  const lineMat = useMemo(()=>new THREE.Line2NodeMaterial({color: colorHex?? 0, linewidth: AXIS_CONSTANTS.LINE_WIDTH}),[colorHex])
-  const tickLength = AXIS_CONSTANTS.TICK_LENGTH_FACTOR*globalScale;
-
-  const xLine = useMemo(()=> {
-    const geom = new LineSegmentsGeometry().setPositions([xRange[0]*globalScale-tickLength/2, 0, 0, xRange[1]*globalScale+tickLength/2, 0, 0]);
-    return new LineSegments2(geom, lineMat)},[xRange, lineMat, globalScale])
-
-  const yLine = useMemo(() =>{
-    const geom = new LineSegmentsGeometry().setPositions([0, yRange[0]*shapeRatio*globalScale, 0, 0, yRange[1]*shapeRatio*globalScale+tickLength/2, 0]);
-    return new LineSegments2(geom, lineMat)},[yRange, shapeRatio, lineMat, globalScale])
-
-  const zLine = useMemo(()=> {
-    const geom = new LineSegmentsGeometry().setPositions([0, 0, isPC ? zRange[0]*globalScale*depthRatio-tickLength/2 : (zRange[0]*timeRatio-tickLength)/2, 0, 0, isPC ? zRange[1]*globalScale*depthRatio+tickLength/2 : (zRange[1]*timeRatio+tickLength)/2]);
-    return new LineSegments2(geom, lineMat)},[zRange, depthRatio, isPC, lineMat, globalScale, timeRatio])
-
-  const tickLine = useMemo(()=> {
-    const geom = new LineSegmentsGeometry().setPositions([0, 0, 0, 0, 0, tickLength]);
-    return new LineSegments2(geom, lineMat)},[lineMat, globalScale])
-  
-  const xDimScale = xResolution/(xResolution-1)
-  const xValDelta = 1/(xResolution-1)
-  const yDimScale = yResolution/(yResolution-1)
-  const yValDelta = 1/(yResolution-1)
-  const zDimScale = zResolution/(zResolution-1)
-  const zValDelta = 1/(zResolution-1)
-
-  const xTitleOffset = useMemo(() => ((axisDimNames[xIdx]?.length || 0) * AXIS_CONSTANTS.TITLE_FONT_SIZE_FACTOR / 2 + 0.1) * globalScale, [axisDimNames, globalScale, xIdx]);
-  const yTitleOffset = useMemo(() => ((axisDimNames[yIdx]?.length || 0) * AXIS_CONSTANTS.TITLE_FONT_SIZE_FACTOR / 2 + 0.1) * globalScale, [axisDimNames, globalScale, yIdx]);
-  const zTitleOffset = useMemo(() => ((axisDimNames[zIdx]?.length || 0) * AXIS_CONSTANTS.TITLE_FONT_SIZE_FACTOR / 2 + 0.1) * globalScale, [axisDimNames, globalScale, zIdx]);
-  function getFactor(fac:number, isX=false){
-      const length = dimLengths[isX ? 2 : 1]
-      return Math.floor(fac * (length - 1))
-  }
-  return (
-    <group visible={plotType != 'sphere' && plotType != 'flat' && !hideAxis}>
-    {/* Horizontal Group */}
-    <group position={[0, isPC ? shapeRatio*globalScale*yRange[0] : shapeRatio*yRange[0], 0]}  >
-      {/* X Group */}
-      <group position={[0, 0, flipX ? isPC ? zRange[0]*depthRatio*(globalScale)-tickLength/2 : (zRange[0]*timeRatio-tickLength)/2 : isPC ? zRange[1] * (globalScale) * depthRatio +tickLength/2 : (zRange[1]*timeRatio+tickLength)/2]} rotation={[flipDown ? flipX ? -Math.PI/2 : Math.PI/2 : 0, 0, 0]}> 
-        <primitive key={'xLine'} object={xLine} />
-        {Array(xResolution).fill(null).map((_val,idx)=>(
-          (((xRange[0] + 1)/2) <= (idx*xDimScale)/xResolution &&
-           ((xRange[1] + 1)/2) >= (idx*xDimScale)/xResolution)
-           &&          
-          <group key={`xGroup_${idx}`} position={[isPC ? -globalScale + idx*xDimScale/(xResolution/2)*globalScale : -1 + idx*xDimScale/(xResolution/2), 0, 0]}>
-            <primitive key={idx} object={tickLine.clone()}  rotation={[0, flipX ? Math.PI : 0, 0]} />
-            <CanvasText
-              key={`textX_${idx}`}
-              color={colorString}
-              anchorX={idx == 0 ? (flipX ? 'right' : 'left') : idx == xResolution-1 ? (flipX ? 'left' : 'right') : 'center'}
-              anchorY={'top'} 
-              fontSize={AXIS_CONSTANTS.TICK_FONT_SIZE_FACTOR*globalScale}
-              rotation={[-Math.PI/2, 0, flipX ? Math.PI : 0]}
-              position={[0, 0, flipX ? -AXIS_CONSTANTS.TICK_LENGTH_FACTOR*globalScale : AXIS_CONSTANTS.TICK_LENGTH_FACTOR*globalScale]}
-            >
-              {parseLoc(dimSlices[2]?.[getFactor(idx*xValDelta, true)] || 0,axisDimUnits[xIdx])}
-            </CanvasText>
-          </group>
-        ))}
-        <group rotation={[-Math.PI/2, 0, flipX ? Math.PI : 0]} position={[(xRange[0]+xRange[1])/2*globalScale, 0, flipX ? -AXIS_CONSTANTS.X_TITLE_OFFSET_FACTOR*globalScale : AXIS_CONSTANTS.X_TITLE_OFFSET_FACTOR*globalScale]}>
-          <CanvasText 
-            key={'xTitle'}
-            anchorX={'center'}
-            anchorY={'top'} 
-            fontSize={AXIS_CONSTANTS.TITLE_FONT_SIZE_FACTOR*globalScale} 
-            color={colorString}
-          >{axisDimNames[xIdx]}</CanvasText>
-          <group visible={!hideAxisControls}>
-            {xResolution < AXIS_CONSTANTS.MAX_RESOLUTION &&
-            <CanvasText 
-              key={'xAdd'}
-              anchorX={'center'}
-              anchorY={'middle'} 
-              fontSize={0.15*globalScale} 
-              color={colorString}
-              position={[xTitleOffset, -AXIS_CONSTANTS.TITLE_FONT_SIZE_FACTOR * globalScale / 2, 0]}
-              onClick={e=>setXResolution(x=> Math.min(x+1,AXIS_CONSTANTS.MAX_RESOLUTION))}
-              onPointerEnter={e=>document.body.style.cursor = 'pointer'}
-              onPointerLeave={e=>document.body.style.cursor = 'default'}
-            >
-              +
-            </CanvasText>}
-            { xResolution > AXIS_CONSTANTS.MIN_RESOLUTION &&
-            <CanvasText 
-              key={'xSub'}
-              anchorX={'center'}
-              anchorY={'middle'} 
-              fontSize={0.15*globalScale} 
-              color={colorString}
-              position={[-xTitleOffset, -AXIS_CONSTANTS.TITLE_FONT_SIZE_FACTOR * globalScale / 2, 0]}
-              onClick={e=>setXResolution(x=> Math.max(x-1,AXIS_CONSTANTS.MIN_RESOLUTION))}
-              onPointerEnter={e=>document.body.style.cursor = 'pointer'}
-              onPointerLeave={e=>document.body.style.cursor = 'default'}
-            >
-              -
-            </CanvasText>}
-          </group>
-        </group>
-      </group>
-      {/* Z Group */}
-      <group position={[flipY ? xRange[1]*globalScale + tickLength/2: xRange[0]*globalScale - tickLength/2, 0, 0]} rotation={[0, 0, flipDown ? flipY ? -Math.PI/2 : Math.PI/2 : 0]}>
-        <primitive key={'zLine'} object={zLine} />
-        {Array(zResolution).fill(null).map((_val,idx)=>(
-          (((zRange[0] + 1)/2) <= (idx*zDimScale)/zResolution  &&
-          ((zRange[1] + 1)/2) >= (idx*zDimScale)/zResolution )
-          && 
-          <group key={`zGroup_${idx}`} position={[0, 0, isPC ? -depthRatio*globalScale + idx*zDimScale/(zResolution/2)*depthRatio*(globalScale) : -0.5*timeRatio + idx*zDimScale/(zResolution/2)*timeRatio/2]}>
-            <primitive key={idx} object={tickLine.clone()}  rotation={[0, flipY ? Math.PI/2 : -Math.PI/2 , 0]} />
-            <CanvasText 
-              key={`textY_${idx}`}
-              anchorX={idx == 0 ? (flipY ? 'right' : 'left') : idx == zResolution-1 ? (flipY ? 'left' : 'right') : 'center'}
-              anchorY={'top'} 
-              fontSize={AXIS_CONSTANTS.TICK_FONT_SIZE_FACTOR*globalScale*0.8} 
-              color={colorString}
-              rotation={[-Math.PI/2, 0, flipY ? Math.PI/2 : -Math.PI/2]}
-              position={[flipY ? AXIS_CONSTANTS.TICK_LENGTH_FACTOR*globalScale :-AXIS_CONSTANTS.TICK_LENGTH_FACTOR*globalScale, 0, 0]}
-            >{parseLoc(dimSlices[0]?.[(Math.floor((dimLengths[0]-1)*idx*zValDelta)+Math.floor(dimLengths[0]*animProg))%dimLengths[0]] || 0,axisDimUnits[zIdx], verboseTime, timeResolution)}</CanvasText>
-          </group>
-        ))}
-        <group rotation={[-Math.PI/2, 0, flipY ? Math.PI/2 : -Math.PI/2]} position={[flipY ? AXIS_CONSTANTS.Z_TITLE_OFFSET_FACTOR*globalScale : -AXIS_CONSTANTS.Z_TITLE_OFFSET_FACTOR*globalScale, 0, isPC ? (zRange[0]+zRange[1])/2*depthRatio*(globalScale) : (zRange[0]+zRange[1])/2*depthRatio]}>
-          <CanvasText 
-            key={'zTitle'}
-            anchorX={'center'}
-            anchorY={'top'} 
-            fontSize={AXIS_CONSTANTS.TITLE_FONT_SIZE_FACTOR*globalScale} 
-            color={colorString}
-          >{axisDimNames[zIdx]}</CanvasText>
-          
-          <group visible={!hideAxisControls}>
-            {zResolution < AXIS_CONSTANTS.MAX_RESOLUTION &&
-            <CanvasText 
-              key={'zAdd'}
-              anchorX={'center'}
-              anchorY={'middle'} 
-              fontSize={0.15*globalScale} 
-              color={colorString}
-              position={[zTitleOffset, -AXIS_CONSTANTS.TITLE_FONT_SIZE_FACTOR * globalScale / 2, 0]}
-              onClick={e=>setZResolution(x=> Math.min(x+1,AXIS_CONSTANTS.MAX_RESOLUTION))}
-              onPointerEnter={e=>document.body.style.cursor = 'pointer'}
-              onPointerLeave={e=>document.body.style.cursor = 'default'}
-            >
-              +
-            </CanvasText>}
-            {zResolution > AXIS_CONSTANTS.MIN_RESOLUTION &&
-            <CanvasText 
-              key={'zSub'}
-              anchorX={'center'}
-              anchorY={'middle'} 
-              fontSize={0.15*globalScale} 
-              color={colorString}
-              position={[-zTitleOffset, -AXIS_CONSTANTS.TITLE_FONT_SIZE_FACTOR * globalScale / 2, 0]}
-              onClick={e=>setZResolution(x=> Math.max(x-1,AXIS_CONSTANTS.MIN_RESOLUTION))}
-              onPointerEnter={e=>document.body.style.cursor = 'pointer'}
-              onPointerLeave={e=>document.body.style.cursor = 'default'}
-            >
-              -
-            </CanvasText>}
-            {isTimeCompatible &&
-            <>
-            <CanvasText 
-              visible={timeResolution < 3}
-              key={'zUpRes'}
-              anchorX={'center'}
-              anchorY={'top'} 
-              fontSize={AXIS_CONSTANTS.TITLE_FONT_SIZE_FACTOR*globalScale} 
-              position={[zTitleOffset*0.5, -AXIS_CONSTANTS.TITLE_FONT_SIZE_FACTOR * globalScale *2, 0]}
-              color={colorString}
-              onClick={e=>setTimeResolution(x=> Math.min(x+1,3))}
-              onPointerEnter={e=>document.body.style.cursor = 'pointer'}
-              onPointerLeave={e=>document.body.style.cursor = 'default'}
-            >⇒</CanvasText>
-            <CanvasText 
-              key={'zVerbose'}
-              anchorX={'center'}
-              anchorY={'top'} 
-              fontSize={AXIS_CONSTANTS.TITLE_FONT_SIZE_FACTOR*globalScale*0.66} 
-              position={[0, -AXIS_CONSTANTS.TITLE_FONT_SIZE_FACTOR * globalScale*1.33 , 0]}
-              color={colorString}
-              onClick={() => setVerboseTime(x => !x)}
-              onPointerEnter={e=>document.body.style.cursor = 'pointer'}
-              onPointerLeave={e=>document.body.style.cursor = 'default'}
-            >① ⮀ Ⓐ</CanvasText>
-            <CanvasText 
-              visible={timeResolution > 0}
-              key={'zDownRes'}
-              anchorX={'center'}
-              anchorY={'top'} 
-              fontSize={AXIS_CONSTANTS.TITLE_FONT_SIZE_FACTOR*globalScale} 
-              position={[-zTitleOffset*0.5, -AXIS_CONSTANTS.TITLE_FONT_SIZE_FACTOR * globalScale*2, 0]}
-              color={colorString}
-              onClick={e=>setTimeResolution(x=> Math.max(x-1,0))}
-              onPointerEnter={e=>document.body.style.cursor = 'pointer'}
-              onPointerLeave={e=>document.body.style.cursor = 'default'}
-            >⇐</CanvasText>
-            </>}
-          </group>
-        </group>
-      </group>
-    </group>
-    {/* Vertical Group */}
-    <group position={[flipY ? xRange[0]*globalScale - tickLength/2 : xRange[1]*globalScale + tickLength/2, 0, flipX ? isPC ? zRange[0]*depthRatio*(globalScale) - tickLength/2 : (zRange[0]*timeRatio - tickLength)/2 : isPC ? zRange[1]*depthRatio*(globalScale) + tickLength/2 : (zRange[1]*timeRatio +tickLength)/2]}> 
-      <primitive key={'yLine'} object={yLine} />
-      {Array(yResolution).fill(null).map((_val,idx)=>(
-           (((yRange[0] + 1)/2) <= (idx*yDimScale)/yResolution &&
-           ((yRange[1] + 1)/2) >= (idx*yDimScale)/yResolution)
-           &&       
-          <group key={`yGroup_${idx}`} position={[0, isPC ?  (-shapeRatio*globalScale + idx*yDimScale/(yResolution/2)*shapeRatio*globalScale) : -shapeRatio + idx*yDimScale/(yResolution/2)*shapeRatio, 0]}>
-            <primitive key={idx} object={tickLine.clone()}  rotation={[0, flipY ? -Math.PI/2 :Math.PI/2 , 0]} />
-            <CanvasText 
-              key={`text_${idx}`}
-              anchorX={flipY ? flipX ? 'left' : 'right' : flipX ? 'right' : 'left'}
-              anchorY={'middle'} 
-              fontSize={0.05*globalScale} 
-              color={colorString}
-              rotation={[0, flipX ? Math.PI : 0, 0]}
-              position={[flipY ? -0.07*globalScale : 0.07*globalScale, 0, 0]}
-            >{parseLoc(dimSlices[1]?.[getFactor(idx*yValDelta)] || 0,axisDimUnits[yIdx])}</CanvasText>
-          </group>
-        ))}
-        <group rotation={[0, flipX ? Math.PI : 0 , 0]} position={[flipY ? -0.32*globalScale : 0.32*globalScale, (yRange[0]+yRange[1])/2*shapeRatio*globalScale, 0]}>
-          <CanvasText 
-            key={'yTitle'}
-            anchorX={'center'}
-            anchorY={'middle'} 
-            fontSize={0.08*globalScale} 
-            color={colorString}
-            rotation={[0, 0, Math.PI / 2]}
-          >
-            {axisDimNames[yIdx]}
-          </CanvasText>
-
-          <group visible={!hideAxisControls}>
-            {yResolution < AXIS_CONSTANTS.MAX_RESOLUTION &&
-            <CanvasText 
-              key={'zAdd'}
-              anchorX={'center'}
-              anchorY={'middle'} 
-              fontSize={AXIS_CONSTANTS.CONTROL_FONT_SIZE_FACTOR*globalScale} 
-              color={colorString}
-              position={[0, yTitleOffset, 0]}
-              onClick={e=>setYResolution(x=> Math.min(x+1,AXIS_CONSTANTS.MAX_RESOLUTION))}
-              onPointerEnter={e=>document.body.style.cursor = 'pointer'}
-              onPointerLeave={e=>document.body.style.cursor = 'default'}
-            >
-              +
-            </CanvasText>
-          }
-          {yResolution > AXIS_CONSTANTS.MIN_RESOLUTION &&
-            <CanvasText 
-              key={'zSub'}
-              anchorX={'center'}
-              anchorY={'middle'}
-              rotation={[0, 0, Math.PI / 2]}
-              fontSize={AXIS_CONSTANTS.CONTROL_FONT_SIZE_FACTOR*globalScale} 
-              color={colorString}
-              position={[0, -yTitleOffset, 0]}
-              onClick={e=>setYResolution(x=> Math.max(x-1,AXIS_CONSTANTS.MIN_RESOLUTION))}
-              onPointerEnter={e=>document.body.style.cursor = 'pointer'}
-              onPointerLeave={e=>document.body.style.cursor = 'default'}
-            >
-              -
-            </CanvasText>
-          }
-        </group>
-      </group>
-    </group>
-
-  </group>
-  )
+type Dim = {
+    values: ArrayLike<any>;
+    name?: string;
+    units?: string;
 }
 
-const FLAT_AXIS_CONSTANTS = {
-  INITIAL_RESOLUTION: 7,
-  MAX_RESOLUTION: 20,
-  MIN_RESOLUTION: 1,
-  LINE_WIDTH: 2.0,
-  TICK_LENGTH: 0.05,
-  TICK_FONT_SIZE: 0.05,
-  TITLE_FONT_SIZE: 0.08,
-  CONTROL_FONT_SIZE: 0.125,
-  X_TITLE_OFFSET: 0.15,
-  Y_TITLE_OFFSET: 0.325,
-};
+type AxisProps = {
+    dim: Dim;
+    half: number;           // Half the world length of the full axis
+    range?: number[];       // Visible part of the axis, within [-1, 1]
+    vertical?: boolean;
+    flip?: boolean;         // Horizontal: values run right to left. Vertical: labels sit on the left
+    indexShift?: number;    // Offsets the labels while animating
+} & Pick<ThreeElements['group'], 'position' | 'rotation'>
 
-const FlatAxis = () =>{
-  const {axisDimArrays, axisDimNames, axisDimUnits} = useGlobalStore(useShallow(s => s))
-  const {plotType, rotateFlat} = usePlotStore(useShallow(s => s))
-  const {hideAxis, hideAxisControls} = useImageExportStore(useShallow(s => s))
-  const {analysisMode, analysisDim:axis} = useAnalysisStore(useShallow(s => s))
+const setCursor = (cursor: string) => { document.body.style.cursor = cursor }
 
-  const originallyFlat = axisDimArrays.length == 2;
-  const {xIdx, yIdx, zIdx} = useAxisIndices()
-  const {xArray, yArray, zArray} = useDimAxis()
-  const dimSlices = useMemo(()=> {
-    return originallyFlat ? 
-    [yArray, xArray] : [zArray, yArray, xArray]
-  },[xArray, yArray, zArray])
+const TextButton = (props: React.ComponentProps<typeof CanvasText>) => (
+    <CanvasText
+        {...props}
+        onPointerEnter={() => setCursor('pointer')}
+        onPointerLeave={() => setCursor('default')}
+    />
+)
 
-  const dimLengths = useMemo(()=>{
-    if (analysisMode && !originallyFlat){
-      return dimSlices.map((val) => val.length)
-        .filter((_val, idx )=> idx != axis)
-    }else{
-      return dimSlices.map((val) => val.length)
+/** A labelled axis along local X (or Y if vertical), drawn in the plane its text faces. */
+const Axis = ({ dim, half, range = FULL_RANGE, vertical = false, flip = false, indexShift = 0, ...groupProps }: AxisProps) => {
+    const { values, name = '', units } = dim
+    const [low, high] = range
+    const hideAxisControls = useImageExportStore(s => s.hideAxisControls)
+    const [resolution, setResolution] = useState(INITIAL_RESOLUTION)
+    const [timeResolution, setTimeResolution] = useState(0)
+    const [verboseTime, setVerboseTime] = useState(false)
+    const isTime = units?.toLowerCase().includes('since')
+
+    const cssColor = useCSSVariable('--text-plot')
+    const color = useMemo(() => cssColor ? `#${new THREE.Color(cssColor).getHexString()}` : undefined, [cssColor])
+
+    // along = distance along the axis, out = distance away from the plot
+    const at = (along: number, out: number): [number, number, number] => vertical
+        ? [flip ? -out : out, along, 0]
+        : [flip ? -along : along, -out, 0]
+
+    const ticks = resolution > 1
+        ? Array.from({ length: resolution }, (_, i) => i / (resolution - 1))
+            .filter(t => t >= (low + 1) / 2 && t <= (high + 1) / 2)
+        : []
+    const tickPos = (t: number) => half * (2 * t - 1)
+
+    const points = [
+        ...at(low * half - EDGE_GAP, 0), ...at(high * half + EDGE_GAP, 0),
+        ...ticks.flatMap(t => [...at(tickPos(t), 0), ...at(tickPos(t), TICK_LENGTH)]),
+    ]
+    const pointsKey = points.join()
+    const material = useMemo(() => new THREE.Line2NodeMaterial({ color: color ?? 0, linewidth: LINE_WIDTH }), [color])
+    const lines = useMemo(
+        () => new LineSegments2(new LineSegmentsGeometry().setPositions(pointsKey.split(',').map(Number)), material),
+        [pointsKey, material]
+    )
+    useEffect(() => () => material.dispose(), [material])
+    useEffect(() => () => lines.geometry.dispose(), [lines])
+
+    const getLabel = (t: number) => {
+        const idx = (Math.round(t * (values.length - 1)) + indexShift) % values.length
+        return parseLoc(values[idx] ?? 0, units, verboseTime, timeResolution)
     }
-  },[axis, dimSlices, analysisMode, originallyFlat])
-
-  const swap = useMemo(() => (analysisMode && axis == 2 && !originallyFlat),[axis, analysisMode]) // This is for the horrible case when users plot along the horizontal dimension i.e; Longitude. Everything swaps
-  const widthIdx = swap ? dimLengths.length-2 : dimLengths.length-1
-  const heightIdx = swap ? dimLengths.length-1 : dimLengths.length-2
-
-  const [xResolution, setXResolution] = useState<number>(FLAT_AXIS_CONSTANTS.INITIAL_RESOLUTION)
-  const [yResolution, setYResolution] = useState<number>(FLAT_AXIS_CONSTANTS.INITIAL_RESOLUTION)
-
-  const { axisArrays, axisUnits, axisNames } = useMemo(() => {
-    if (originallyFlat) {
-      return {
-        axisArrays: dimSlices,
-        axisUnits: [axisDimUnits[yIdx], axisDimUnits[xIdx]],
-        axisNames: [axisDimNames[yIdx], axisDimNames[xIdx]],
-      };
+    const getAnchor = (t: number) => {
+        if (vertical) return flip ? 'right' : 'left'
+        if (t > 0 && t < 1) return 'center'
+        return (t === 0) === flip ? 'right' : 'left' // Keep the end labels within the axis
     }
+    const buttonOffset = name.length * TITLE_SIZE / 2 + 0.1
 
-    const baseUnits = [axisDimUnits[zIdx], axisDimUnits[yIdx], axisDimUnits[xIdx]];
-    const baseNames = [axisDimNames[zIdx], axisDimNames[yIdx], axisDimNames[xIdx]];
-
-    if (analysisMode) {
-      return {
-        axisArrays: dimSlices.filter((_val, idx) => idx != axis),
-        axisUnits: baseUnits.filter((_val, idx) => idx != axis),
-        axisNames: baseNames.filter((_val, idx) => idx != axis),
-      };
-    } else {
-      return {
-        axisArrays: dimSlices,
-        axisUnits: baseUnits,
-        axisNames: baseNames,
-      };
-    }
-  }, [analysisMode, axisDimArrays, axisDimUnits, axisDimNames, dimSlices, originallyFlat, axis, xIdx, yIdx, zIdx]);
-  const shapeRatio = useMemo(()=>{
-    if(analysisMode && axis == 2){
-      return dimLengths[heightIdx]/dimLengths[widthIdx]
-    }else{
-      return dimLengths[heightIdx]/dimLengths[widthIdx]
-    }
-  }, [dimLengths, analysisMode, axis])
-
-  const secondaryColor = useCSSVariable('--text-plot') //replace with needed variable
-   const {colorHex, colorString} = useMemo(()=>{
-    if (!secondaryColor){return {}}
-    const col = new THREE.Color(secondaryColor) 
-    return {colorHex: col.getHex(), colorString: `#${col.getHexString()}`}
-  },[secondaryColor])
-
-  const lineMat = useMemo(()=>new THREE.Line2NodeMaterial({color: colorHex ? colorHex : 0, linewidth: FLAT_AXIS_CONSTANTS.LINE_WIDTH}),[colorHex])
-  const tickLength = FLAT_AXIS_CONSTANTS.TICK_LENGTH;
-  const xLine = useMemo(()=> {
-    const geom = new LineSegmentsGeometry().setPositions( [(-1/(swap ? shapeRatio : 1)-tickLength/2), 0, 0, (1/(swap ? shapeRatio : 1)+tickLength/2), 0, 0]);
-    return new LineSegments2(geom, lineMat)},[lineMat, swap, shapeRatio])
-
-  const yLine = useMemo(() =>{
-    const geom = new LineSegmentsGeometry().setPositions([0, -(swap ? 1 : shapeRatio)-tickLength/2, 0, 0, (swap ? 1 : shapeRatio)+tickLength/2, 0]);
-    return new LineSegments2(geom, lineMat)},[shapeRatio, lineMat, swap, shapeRatio])
-  
-  const tickLine = useMemo(()=> {
-    const geom = new LineSegmentsGeometry().setPositions([0, 0, 0, 0, 0, FLAT_AXIS_CONSTANTS.TICK_LENGTH]);
-    return new LineSegments2(geom, lineMat)},[lineMat, swap])
-  const xDimScale = xResolution/(xResolution-1)
-  const xValDelta = 1/(xResolution-1)
-  const yDimScale = yResolution/(yResolution-1)
-  const yValDelta = 1/(yResolution-1)
-
-  const xTitleOffset = useMemo(() => ((axisNames[widthIdx]?.length || 0) * FLAT_AXIS_CONSTANTS.TITLE_FONT_SIZE / 2 + 0.1), [axisNames, widthIdx]);
-  const yTitleOffset = useMemo(() => ((axisNames[heightIdx]?.length || 0) * FLAT_AXIS_CONSTANTS.TITLE_FONT_SIZE / 2 + 0.1), [axisNames, heightIdx]);
-
-  function getFactor(fac:number, isX=false){
-      const length = dimLengths[isX ? widthIdx : heightIdx]
-      return Math.round(fac * (length - 1))
-  }
-  return (
-    <group 
-      visible={plotType == 'flat' && !hideAxis} 
-      rotation={[rotateFlat ? -Math.PI/2 : 0, 0, 0]}
-    >
-      {/* X Group */}
-      <group position={[0, -(swap ? 1 :  shapeRatio)-tickLength/2, 0]} rotation={[ Math.PI/2, 0, 0]}> 
-        <primitive key={'xLine'} object={xLine} />
-        {Array(xResolution).fill(null).map((_val,idx)=>(   
-          xResolution > FLAT_AXIS_CONSTANTS.MIN_RESOLUTION &&              
-          <group key={`xGroup_${idx}`} position={[-(swap ? 1/shapeRatio : 1) + idx*xDimScale/(xResolution/2)*(swap ? 1/shapeRatio : 1), 0, 0]}>
-            <primitive key={idx} object={tickLine.clone()}  rotation={[0, 0, 0]} />
-            <CanvasText 
-              key={`textX_${idx}`}
-              anchorX={'center'}
-              anchorY={'top'} 
-              fontSize={FLAT_AXIS_CONSTANTS.TICK_FONT_SIZE} 
-              color={colorString}
-              rotation={[-Math.PI/2, 0, 0]}
-              position={[0, 0, FLAT_AXIS_CONSTANTS.TICK_LENGTH]}
-            >{parseLoc(axisArrays[widthIdx][getFactor(idx*xValDelta, true)],axisUnits[widthIdx])}</CanvasText>
-          </group>
-        ))}
-        <group rotation={[-Math.PI/2, 0, 0]} position={[0, 0, FLAT_AXIS_CONSTANTS.X_TITLE_OFFSET]}>
-          <CanvasText 
-            key={'xTitle'}
-            anchorX={'center'}
-            anchorY={'top'} 
-            fontSize={FLAT_AXIS_CONSTANTS.TITLE_FONT_SIZE} 
-            color={colorString}
-          >{axisNames[widthIdx]}</CanvasText>
-          <group visible={!hideAxisControls}>
-            {xResolution < FLAT_AXIS_CONSTANTS.MAX_RESOLUTION &&
-            <CanvasText 
-              key={'xAdd'}
-              anchorX={'center'}
-              anchorY={'middle'} 
-              fontSize={0.125} 
-              color={colorString}
-              position={[xTitleOffset, -0.05, 0]}
-              onClick={e=>setXResolution(x=> Math.min(x+1,FLAT_AXIS_CONSTANTS.MAX_RESOLUTION))}
-              onPointerEnter={e=>document.body.style.cursor = 'pointer'}
-              onPointerLeave={e=>document.body.style.cursor = 'default'}
-            >
-              +
-            </CanvasText>}
-            { xResolution > FLAT_AXIS_CONSTANTS.MIN_RESOLUTION &&
-            <CanvasText 
-              key={'xSub'}
-              anchorX={'center'}
-              anchorY={'middle'} 
-              fontSize={0.125} 
-              color={colorString}
-              position={[-xTitleOffset, -0.05, 0]}
-              onClick={e=>setXResolution(x=> Math.max(x-1,FLAT_AXIS_CONSTANTS.MIN_RESOLUTION))}
-              onPointerEnter={e=>document.body.style.cursor = 'pointer'}
-              onPointerLeave={e=>document.body.style.cursor = 'default'}
-            >
-              -
-            </CanvasText>}
-          </group>
+    return (
+        <group {...groupProps}>
+            <primitive object={lines} />
+            {ticks.map(t => (
+                <CanvasText
+                    key={t}
+                    color={color}
+                    fontSize={isTime ? 0.04 : 0.05}
+                    anchorX={getAnchor(t)}
+                    anchorY={vertical ? 'middle' : 'top'}
+                    position={at(tickPos(t), vertical ? 0.07 : TICK_LENGTH)}
+                >
+                    {getLabel(t)}
+                </CanvasText>
+            ))}
+            <group position={at((low + high) / 2 * half, vertical ? 0.32 : 0.206)} rotation={[0, 0, vertical ? Math.PI / 2 : 0]}>
+                <CanvasText color={color} fontSize={TITLE_SIZE}>{name}</CanvasText>
+                <group visible={!hideAxisControls}>
+                    {resolution < MAX_RESOLUTION &&
+                        <TextButton color={color} fontSize={BUTTON_SIZE} position={[buttonOffset, 0, 0]} onClick={() => setResolution(x => x + 1)}>+</TextButton>}
+                    {resolution > MIN_RESOLUTION &&
+                        <TextButton color={color} fontSize={BUTTON_SIZE} position={[-buttonOffset, 0, 0]} onClick={() => setResolution(x => x - 1)}>-</TextButton>}
+                    {isTime && !vertical && <>
+                        {timeResolution < MAX_TIME_RESOLUTION &&
+                            <TextButton color={color} fontSize={TITLE_SIZE} position={[buttonOffset / 2, -0.16, 0]} onClick={() => setTimeResolution(x => x + 1)}>⇒</TextButton>}
+                        <TextButton color={color} fontSize={TITLE_SIZE * 0.66} position={[0, -0.09, 0]} onClick={() => setVerboseTime(x => !x)}>① ⮀ Ⓐ</TextButton>
+                        {timeResolution > 0 &&
+                            <TextButton color={color} fontSize={TITLE_SIZE} position={[-buttonOffset / 2, -0.16, 0]} onClick={() => setTimeResolution(x => x - 1)}>⇐</TextButton>}
+                    </>}
+                </group>
+            </group>
         </group>
-      </group>
-    {/* Vertical Group */}
-    <group position={[-(swap ? 1/shapeRatio : 1 )- tickLength/2, 0, 0]}> 
-      <primitive key={'yLine'} object={yLine} />
-      {Array(yResolution).fill(null).map((_val,idx)=>(    
-        yResolution > FLAT_AXIS_CONSTANTS.MIN_RESOLUTION &&     
-          <group key={`yGroup_${idx}`} position={[0, -(swap ? 1 : shapeRatio )+ idx*yDimScale/(yResolution/2)*(swap ? 1 : shapeRatio), 0]} rotation={[0, 0, Math.PI]}>
-            <primitive key={idx} object={tickLine.clone()}  rotation={[0, Math.PI/2 , 0]} />
-            <CanvasText 
-              key={`text_${idx}`}
-              anchorX={'right'}
-              anchorY={'middle'} 
-              fontSize={FLAT_AXIS_CONSTANTS.TICK_FONT_SIZE} 
-              color={colorString}
-              rotation={[0,  0, -Math.PI]}
-              position={[FLAT_AXIS_CONSTANTS.TICK_LENGTH*1.4, 0, 0]}
-            >{parseLoc(axisArrays[heightIdx][getFactor(idx*yValDelta)],axisUnits[heightIdx])}</CanvasText>
-          </group>
-        ))}
-        <group rotation={[0, 0, 0]} position={[-FLAT_AXIS_CONSTANTS.Y_TITLE_OFFSET, 0, 0]}>
-          <CanvasText 
-            key={'yTitle'}
-            anchorX={'center'}
-            anchorY={'middle'} 
-            rotation={[0, 0, Math.PI/2]}
-            fontSize={FLAT_AXIS_CONSTANTS.TITLE_FONT_SIZE}
-            color={colorString}
-          >{axisNames[heightIdx]}</CanvasText>
-          <group visible={!hideAxisControls}>
-            {yResolution < FLAT_AXIS_CONSTANTS.MAX_RESOLUTION &&
-            <CanvasText 
-              key={'zAdd'}
-              anchorX={'center'}
-              anchorY={'middle'} 
-              fontSize={0.125} 
-              color={colorString}
-              position={[ 0.0, yTitleOffset, 0]}
-              onClick={e=>setYResolution(x=> Math.min(x+1,FLAT_AXIS_CONSTANTS.MAX_RESOLUTION))}
-              onPointerEnter={e=>document.body.style.cursor = 'pointer'}
-              onPointerLeave={e=>document.body.style.cursor = 'default'}
-            >
-              +
-            </CanvasText>}
-            {yResolution > FLAT_AXIS_CONSTANTS.MIN_RESOLUTION &&
-            <CanvasText 
-              key={'zSub'}
-              anchorX={'center'}
-              anchorY={'middle'} 
-              fontSize={0.125} 
-              color={colorString}
-              material-depthTest={false}
-              position={[0.0, -yTitleOffset, 0]}
-              onClick={e=>setYResolution(x=> Math.max(x-1,FLAT_AXIS_CONSTANTS.MIN_RESOLUTION))}
-              onPointerEnter={e=>document.body.style.cursor = 'pointer'}
-              onPointerLeave={e=>document.body.style.cursor = 'default'}
-            >
-              -
-            </CanvasText>}
-          </group>
-        </group>
-    </group>
-    </group>
-  )
+    )
 }
 
+/** Slices, names and units of the plotted dimensions */
+const useDims = () => {
+    const { names, units } = useGlobalStore(useShallow(s => ({ names: s.axisDimNames, units: s.axisDimUnits })))
+    const { xIdx, yIdx, zIdx } = useAxisIndices()
+    const { xArray, yArray, zArray } = useDimAxis()
+    const toDim = (values: ArrayLike<any> | undefined, idx: number): Dim => ({ values: values ?? [], name: names[idx], units: units[idx] })
+    return { x: toDim(xArray, xIdx), y: toDim(yArray, yIdx), z: toDim(zArray, zIdx) }
+}
+
+const CubeAxis = () => {
+    const { dataShape, shape } = useGlobalStore(useShallow(s => ({ dataShape: s.dataShape, shape: s.shape })))
+    const { xRange, yRange, zRange, plotType, timeScale, animProg, coarsen } = usePlotStore(useShallow(s => ({
+        xRange: s.xRange, yRange: s.yRange, zRange: s.zRange, plotType: s.plotType,
+        timeScale: s.timeScale, animProg: s.animProg, coarsen: s.coarsen
+    })))
+    const dims = useDims()
+    const [xValues, yValues, zValues] = [dims.x.values, dims.y.values, dims.z.values]
+    const { x, y, z } = useMemo(() => {
+        if (!coarsen) return { x: xValues, y: yValues, z: zValues }
+        const { kernelDepth, kernelSize } = useZarrStore.getState()
+        return {
+            x: coarsenFlatArray(xValues, kernelSize),
+            y: coarsenFlatArray(yValues, kernelSize),
+            z: coarsenFlatArray(zValues, kernelDepth),
+        }
+    }, [xValues, yValues, zValues, coarsen])
+
+    // Keep the axes on the near side of the cube and readable
+    const [flipX, setFlipX] = useState(false) // Viewed from behind
+    const [flipY, setFlipY] = useState(false) // Viewed from the other side
+    const [flipDown, setFlipDown] = useState(false) // Viewed from below
+    useFrame(({ camera }) => {
+        const { x: rotX, z: rotZ } = camera.rotation
+        setFlipX(Math.abs(rotZ) > Math.PI / 2)
+        setFlipY(rotZ > 0 ? rotX < 0 : rotX > 0)
+        setFlipDown(rotX > 0 || camera.position.y <= 0)
+    })
+
+    const isPC = plotType == 'point-cloud'
+    const halfY = shape.y / shape.x
+    const halfZ = isPC
+        ? dataShape[0] / dataShape[2] * timeScale
+        : Math.max(shape.z / shape.x, 1)
+
+    const bottom = yRange[0] * halfY
+    const left = xRange[0] - EDGE_GAP
+    const right = xRange[1] + EDGE_GAP
+    const nearZ = flipX ? zRange[0] * halfZ - EDGE_GAP : zRange[1] * halfZ + EDGE_GAP
+    const tilt = flipDown ? 0 : -Math.PI / 2 // Lay flat, or hang down when seen from below
+    const yaw = flipX ? Math.PI : 0
+
+    return (
+        <group scale={isPC ? dataShape[2] / PC_GLOBAL_SCALE_DIVISOR : 1}>
+            <Axis
+                dim={{ ...dims.x, values: x }} half={1} range={xRange} flip={flipX}
+                position={[0, bottom, nearZ]}
+                rotation={[tilt, yaw, 0, 'YXZ']}
+            />
+            <Axis
+                dim={{ ...dims.z, values: z }} half={halfZ} range={zRange} flip={flipY}
+                indexShift={Math.floor(z.length * animProg)}
+                position={[flipY ? right : left, bottom, 0]}
+                rotation={[tilt, flipY ? Math.PI / 2 : -Math.PI / 2, 0, 'YXZ']}
+            />
+            <Axis
+                dim={{ ...dims.y, values: y }} half={halfY} range={yRange} vertical flip={flipX !== flipY}
+                position={[flipY ? left : right, 0, nearZ]}
+                rotation={[0, yaw, 0]}
+            />
+        </group>
+    )
+}
+
+const FlatAxis = () => {
+    const originallyFlat = useGlobalStore(s => s.axisDimArrays.length == 2)
+    const rotateFlat = usePlotStore(s => s.rotateFlat)
+    const { analysisMode, analysisDim } = useAnalysisStore(useShallow(s => ({ analysisMode: s.analysisMode, analysisDim: s.analysisDim })))
+    const { x, y, z } = useDims()
+
+    const reduced = analysisMode && !originallyFlat
+    const dims = [z, y, x].filter((_, idx) => !reduced || idx != analysisDim)
+    const swap = reduced && analysisDim == 2 // Analysis along the horizontal dimension swaps width and height
+    const [height, width] = swap ? dims.slice(-2).reverse() : dims.slice(-2)
+
+    const ratio = height.values.length / width.values.length
+    const halfWidth = swap ? 1 / ratio : 1
+    const halfHeight = swap ? 1 : ratio
+
+    return (
+        <group rotation={[rotateFlat ? -Math.PI / 2 : 0, 0, 0]}>
+            <Axis dim={width} half={halfWidth} position={[0, -halfHeight - EDGE_GAP, 0]} />
+            <Axis dim={height} half={halfHeight} vertical flip position={[-halfWidth - EDGE_GAP, 0, 0]} />
+        </group>
+    )
+}
 
 export const AxisLines = () => {
-  const [flipX, setFlipX] = useState<boolean>(false)
-  const [flipY, setFlipY] = useState<boolean>(false)
-  const [flipDown, setFlipDown] = useState<boolean>(false)
+    const isFlat = useGlobalStore(s => s.isFlat)
+    const plotType = usePlotStore(s => s.plotType)
+    const hideAxis = useImageExportStore(s => s.hideAxis)
 
-  const {isFlat} = useGlobalStore(useShallow(s => s))
-  const {plotType} = usePlotStore(useShallow(s => s))
-  useFrame(({camera})=>{
-      const shouldFlipX = Math.abs(camera.rotation.z) > Math.PI / 2
-      if (flipX !== shouldFlipX) {
-        setFlipX(shouldFlipX);
-      }
-
-      const shouldFlipY =
-        (camera.rotation.z > 0 && camera.rotation.x < 0) ||
-        (camera.rotation.z <= 0 && camera.rotation.x > 0) 
-      if (flipY !== shouldFlipY){
-        setFlipY(shouldFlipY);
-      } 
-      const shouldFlipDown = camera.rotation.x > 0 || camera.position.y <= 0;
-      if (flipDown !== shouldFlipDown){
-        setFlipDown(shouldFlipDown)
-      }
-      
-  })
-  const cond = isFlat || plotType == "flat"
-  return (
-    <>
-    {!cond && <CubeAxis flipX={flipX} flipY={flipY} flipDown={flipDown} />}
-    {cond && <FlatAxis />}
-    </>
-  )
+    const useFlat = isFlat || plotType == 'flat'
+    const visible = !hideAxis && (useFlat ? plotType == 'flat' : plotType != 'sphere')
+    return (
+        <group visible={visible}>
+            {useFlat ? <FlatAxis /> : <CubeAxis />}
+        </group>
+    )
 }
