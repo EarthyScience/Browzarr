@@ -12,6 +12,7 @@ import { Input, Hider, Button, Switcher, QuickTip, QuickSelect, SelectItem } fro
 import { parseLoc, normalize, denormalize } from '@/lib/helpers';
 import { RiCloseLargeLine } from "react-icons/ri";
 import { Reprojection } from '@/components/elements/Reprojection';
+import { Transformations } from '@/components/elements/Transformations';
 import { FaLongArrowAltUp } from "react-icons/fa";
 import { HiAdjustmentsHorizontal } from "react-icons/hi2";
 import { resetProjection } from '@/gpu/textures/ProjectionTexture';
@@ -379,6 +380,7 @@ const GlobalOptions = () => {
                 </>
             }
             <Masker/>
+            <Transformations />
             <Reprojection />
             <SwitchField
                 id='show-borders'
