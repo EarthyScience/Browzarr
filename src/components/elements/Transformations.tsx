@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { Button } from '../ui';
 import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover"
 import { FaArrowRotateRight } from 'react-icons/fa6';
@@ -8,7 +8,9 @@ import { useShallow } from 'zustand/shallow';
 import { Mirror } from '../widgets/Icons';
 import { ChevronLeft } from 'lucide-react';
 import { useIsMobile } from '@/hooks';
-
+import { useZarrStore } from '@/stores/ZarrStore';
+import { useGlobalStore } from '@/stores/GlobalStore';
+import { usePlotStore } from '@/stores/PlotStore';
 
 
 export const Transformations = () => {
@@ -17,6 +19,15 @@ export const Transformations = () => {
         mirrorVertical: s.mirrorVertical, mirrorHorizontal: s.mirrorHorizontal,
         setRotateX: s.setRotateX, setRotateZ: s.setRotateZ, 
         setMirrorVertical: s.setMirrorVertical, setMirrorHorizontal: s.setMirrorHorizontal
+    })))
+    const {dimArrays, dimNames, dimUnits} = useGlobalStore(useShallow(s => ({
+        dimArrays: s.dimArrays, dimNames: s.dimNames, dimUnits: s.dimUnits
+    })))
+    const {setAxisDimArrays, setAxisDimNames, setAxisDimUnits} = useGlobalStore(useShallow(s => ({
+        setAxisDimArrays: s.setAxisDimArrays, setAxisDimNames: s.setAxisDimNames, setAxisDimUnits: s.setAxisDimUnits,
+    })))
+    const {zSlice, ySlice, xSlice} = useZarrStore(useShallow(s => ({
+        zSlice:s.zSlice, ySlice:s.ySlice, xSlice:s.xSlice
     })))
     const [showTransform, setShowTransform] = useState(false)
     const [xAngle, setXAngle] = useState(rotateX)
@@ -40,7 +51,76 @@ export const Transformations = () => {
     }
     const isMobile = useIsMobile();
     const popoverSide = isMobile ? "top" : "left";
-  const mod = (a: number, b: number) => ((a % b) + b) % b; // JS doesn't actually have a module operator. So need our own
+    const mod = (a: number, b: number) => ((a % b) + b) % b; // JS doesn't actually have a module operator. So need our own
+
+    useEffect(()=>{
+        let axisMapping = [0, 1, 2];
+        let axisReversed = [false, false, false];
+        const origSlices = [zSlice, ySlice, xSlice]
+
+        if (rotateZ === 1){
+        // 90: X=-Y, Y=X
+        axisMapping = [axisMapping[0], axisMapping[2], axisMapping[1]];
+        axisReversed = [axisReversed[0], axisReversed[2], !axisReversed[1]];
+        } else if ( rotateZ === 2){
+        // 180: X=-X, Y=-Y
+        axisReversed = [axisReversed[0], !axisReversed[1], !axisReversed[2]];
+        } else if (rotateZ === 3) {
+        // 270: X=Y, Y=-X
+        axisMapping = [axisMapping[0], axisMapping[2], axisMapping[1]];
+        axisReversed = [axisReversed[0], !axisReversed[2], axisReversed[1]];
+        }
+
+        if (rotateX === 1){
+        // 90: Y=-Z, Z=Y
+        axisMapping = [axisMapping[1], axisMapping[0], axisMapping[2]];
+        axisReversed = [axisReversed[1], !axisReversed[0], axisReversed[2]];
+        }
+        else if (rotateX === 2){
+        // 180: Y=-Y, Z=-Z
+        axisReversed = [!axisReversed[1], !axisReversed[0], axisReversed[2]];
+        } else if (rotateX === 3){
+        // 270: Y=Z, Z=-Y
+        axisMapping = [axisMapping[1], axisMapping[0], axisMapping[2]];
+        axisReversed = [!axisReversed[1], axisReversed[0], axisReversed[2]];
+        }
+
+        if (mirrorHorizontal) {
+        axisReversed[2] = !axisReversed[2];
+        }
+        if (mirrorVertical) {
+        axisReversed[1] = !axisReversed[1];
+        }
+
+        const transformedDimArrays = axisMapping.map((origIdx, newIdx) =>{
+        const arr = dimArrays[origIdx].slice();
+        if (axisReversed[newIdx]) arr.reverse()
+        return  arr
+        })
+
+        useZarrStore.setState({
+            axisMapping:{
+                z:axisMapping[0],
+                y:axisMapping[1],
+                x:axisMapping[2]
+            }
+        })
+        const transformedDimNames = axisMapping.map(origIdx => dimNames[origIdx])
+        const transformedDimUnits = axisMapping.map(origIdx => dimUnits[origIdx])
+        setAxisDimArrays(transformedDimArrays)
+        setAxisDimNames(transformedDimNames)
+        setAxisDimUnits(transformedDimUnits)
+        // setAxisShape(axisShape)
+        // setAxisOrder(axisMapping)
+        // setAxisFlipped(axisReversed)
+        // usePlotStore.setState({
+        //     zSlice:axisSlices[0],
+        //     ySlice:axisSlices[1],
+        //     xSlice:axisSlices[2],
+        //     permute:axisMapping
+        // })
+
+    },[rotateX, rotateZ, mirrorHorizontal, mirrorVertical, dimArrays, dimNames, dimUnits])
     return (
         <Popover open={showTransform} onOpenChange={setShowTransform}>
             <PopoverTrigger asChild>
