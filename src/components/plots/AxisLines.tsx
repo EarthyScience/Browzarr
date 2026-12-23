@@ -11,8 +11,9 @@ import { useGlobalStore } from '@/stores/GlobalStore';
 import { useImageExportStore } from '@/stores/ImageExportStore';
 import { usePlotStore } from '@/stores/PlotStore';
 import { useZarrStore } from '@/stores/ZarrStore';
-import { useAxisIndices, useDimAxis } from '@/hooks';
+import { useAxisIndices, useDimAxis, usePlotTransform } from '@/hooks';
 import { parseLoc, coarsenFlatArray } from '@/lib/helpers';
+import { getDisplayAxes, type DisplayAxis } from '@/lib/plotTransform';
 import { useCSSVariable } from '../ui';
 import { CanvasText } from './utils/CanvasText';
 
@@ -34,13 +35,17 @@ type Dim = {
     units?: string;
 }
 
-type AxisProps = {
+type AxisData = {
     dim: Dim;
     half: number;           // Half the world length of the full axis
     range?: number[];       // Visible part of the axis, within [-1, 1]
-    vertical?: boolean;
-    flip?: boolean;         // Horizontal: values run right to left. Vertical: labels sit on the left
+    reversed?: boolean;     // Values run from high to low index
     indexShift?: number;    // Offsets the labels while animating
+}
+
+type AxisProps = AxisData & {
+    vertical?: boolean;
+    flip?: boolean;         // Horizontal: drawn right to left. Vertical: labels sit on the left
 } & Pick<ThreeElements['group'], 'position' | 'rotation'>
 
 const setCursor = (cursor: string) => { document.body.style.cursor = cursor }
@@ -53,8 +58,7 @@ const TextButton = (props: React.ComponentProps<typeof CanvasText>) => (
     />
 )
 
-/** A labelled axis along local X (or Y if vertical), drawn in the plane its text faces. */
-const Axis = ({ dim, half, range = FULL_RANGE, vertical = false, flip = false, indexShift = 0, ...groupProps }: AxisProps) => {
+const Axis = ({ dim, half, range = FULL_RANGE, vertical = false, flip = false, reversed = false, indexShift = 0, ...groupProps }: AxisProps) => {
     const { values, name = '', units } = dim
     const [low, high] = range
     const hideAxisControls = useImageExportStore(s => s.hideAxisControls)
@@ -91,7 +95,7 @@ const Axis = ({ dim, half, range = FULL_RANGE, vertical = false, flip = false, i
     useEffect(() => () => lines.geometry.dispose(), [lines])
 
     const getLabel = (t: number) => {
-        const idx = (Math.round(t * (values.length - 1)) + indexShift) % values.length
+        const idx = (Math.round((reversed ? 1 - t : t) * (values.length - 1)) + indexShift) % values.length
         return parseLoc(values[idx] ?? 0, units, verboseTime, timeResolution)
     }
     const getAnchor = (t: number) => {
@@ -145,12 +149,19 @@ const useDims = () => {
     return { x: toDim(xArray, xIdx), y: toDim(yArray, yIdx), z: toDim(zArray, zIdx) }
 }
 
+/** Picks the data axis lying along a displayed axis, in displayed orientation */
+const toDisplay = (axes: AxisData[], { source, reversed }: DisplayAxis) => {
+    const { range = FULL_RANGE, ...axis } = axes[source]
+    return { ...axis, reversed, range: reversed ? [-range[1], -range[0]] : range }
+}
+
 const CubeAxis = () => {
     const { dataShape, shape } = useGlobalStore(useShallow(s => ({ dataShape: s.dataShape, shape: s.shape })))
     const { xRange, yRange, zRange, plotType, timeScale, animProg, coarsen } = usePlotStore(useShallow(s => ({
         xRange: s.xRange, yRange: s.yRange, zRange: s.zRange, plotType: s.plotType,
         timeScale: s.timeScale, animProg: s.animProg, coarsen: s.coarsen
     })))
+    const transform = usePlotTransform()
     const dims = useDims()
     const [xValues, yValues, zValues] = [dims.x.values, dims.y.values, dims.z.values]
     const { x, y, z } = useMemo(() => {
@@ -180,28 +191,36 @@ const CubeAxis = () => {
         ? dataShape[0] / dataShape[2] * timeScale
         : Math.max(shape.z / shape.x, 1)
 
-    const bottom = yRange[0] * halfY
-    const left = xRange[0] - EDGE_GAP
-    const right = xRange[1] + EDGE_GAP
-    const nearZ = flipX ? zRange[0] * halfZ - EDGE_GAP : zRange[1] * halfZ + EDGE_GAP
+    const axes: AxisData[] = [
+        { dim: { ...dims.x, values: x }, half: 1, range: xRange },
+        { dim: { ...dims.y, values: y }, half: halfY, range: yRange },
+        { dim: { ...dims.z, values: z }, half: halfZ, range: zRange, indexShift: Math.floor(z.length * animProg) },
+    ]
+    const displayAxes = getDisplayAxes(transform)
+    const [width, height, depth] = displayAxes.map(axis => toDisplay(axes, axis))
+    const [widthKey, heightKey, depthKey] = displayAxes.map(axis => axis.source) // Tick settings follow the dimension
+
+    const bottom = height.range[0] * height.half
+    const left = width.range[0] * width.half - EDGE_GAP
+    const right = width.range[1] * width.half + EDGE_GAP
+    const nearZ = flipX ? depth.range[0] * depth.half - EDGE_GAP : depth.range[1] * depth.half + EDGE_GAP
     const tilt = flipDown ? 0 : -Math.PI / 2 // Lay flat, or hang down when seen from below
     const yaw = flipX ? Math.PI : 0
 
     return (
         <group scale={isPC ? dataShape[2] / PC_GLOBAL_SCALE_DIVISOR : 1}>
             <Axis
-                dim={{ ...dims.x, values: x }} half={1} range={xRange} flip={flipX}
+                key={widthKey} {...width} flip={flipX}
                 position={[0, bottom, nearZ]}
                 rotation={[tilt, yaw, 0, 'YXZ']}
             />
             <Axis
-                dim={{ ...dims.z, values: z }} half={halfZ} range={zRange} flip={flipY}
-                indexShift={Math.floor(z.length * animProg)}
+                key={depthKey} {...depth} flip={flipY}
                 position={[flipY ? right : left, bottom, 0]}
                 rotation={[tilt, flipY ? Math.PI / 2 : -Math.PI / 2, 0, 'YXZ']}
             />
             <Axis
-                dim={{ ...dims.y, values: y }} half={halfY} range={yRange} vertical flip={flipX !== flipY}
+                key={heightKey} {...height} vertical flip={flipX !== flipY}
                 position={[flipY ? left : right, 0, nearZ]}
                 rotation={[0, yaw, 0]}
             />
@@ -213,21 +232,27 @@ const FlatAxis = () => {
     const originallyFlat = useGlobalStore(s => s.axisDimArrays.length == 2)
     const rotateFlat = usePlotStore(s => s.rotateFlat)
     const { analysisMode, analysisDim } = useAnalysisStore(useShallow(s => ({ analysisMode: s.analysisMode, analysisDim: s.analysisDim })))
+    const transform = usePlotTransform()
     const { x, y, z } = useDims()
 
     const reduced = analysisMode && !originallyFlat
     const dims = [z, y, x].filter((_, idx) => !reduced || idx != analysisDim)
     const swap = reduced && analysisDim == 2 // Analysis along the horizontal dimension swaps width and height
-    const [height, width] = swap ? dims.slice(-2).reverse() : dims.slice(-2)
+    const [yDim, xDim] = swap ? dims.slice(-2).reverse() : dims.slice(-2)
 
-    const ratio = height.values.length / width.values.length
-    const halfWidth = swap ? 1 / ratio : 1
-    const halfHeight = swap ? 1 : ratio
+    const ratio = yDim.values.length / xDim.values.length
+    const axes: AxisData[] = [
+        { dim: xDim, half: swap ? 1 / ratio : 1 },
+        { dim: yDim, half: swap ? 1 : ratio },
+    ]
+    const [xAxis, yAxis] = getDisplayAxes(transform)
+    const width = toDisplay(axes, xAxis)
+    const height = toDisplay(axes, yAxis)
 
     return (
         <group rotation={[rotateFlat ? -Math.PI / 2 : 0, 0, 0]}>
-            <Axis dim={width} half={halfWidth} position={[0, -halfHeight - EDGE_GAP, 0]} />
-            <Axis dim={height} half={halfHeight} vertical flip position={[-halfWidth - EDGE_GAP, 0, 0]} />
+            <Axis key={xAxis.source} {...width} position={[0, -height.half - EDGE_GAP, 0]} />
+            <Axis key={yAxis.source} {...height} vertical flip position={[-width.half - EDGE_GAP, 0, 0]} />
         </group>
     )
 }

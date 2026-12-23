@@ -3,6 +3,7 @@ import React, {useState, useEffect, useRef, useCallback, useMemo} from 'react'
 import { useAnalysisStore } from '@/stores/AnalysisStore';
 import { useGlobalStore } from '@/stores/GlobalStore';
 import { usePlotStore } from '@/stores/PlotStore';
+import { usePlotTransformStore } from '@/stores/PlotTransformStore';
 import '../css/MainPanel.css'
 import { useShallow } from 'zustand/shallow';
 import { SliderThumbs } from '@/components/widgets/SliderThumbs';
@@ -380,7 +381,7 @@ const GlobalOptions = () => {
                 </>
             }
             <Masker/>
-            <Transformations />
+            {plotType !== 'sphere' && <Transformations />}
             <Reprojection />
             <SwitchField
                 id='show-borders'
@@ -440,6 +441,7 @@ function resetViz(){
         fillValue: undefined,
         maskValue: 0,
     })
+    usePlotTransformStore.getState().resetTransforms();
     resetProjection();
 }
 

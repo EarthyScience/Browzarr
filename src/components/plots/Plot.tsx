@@ -1,7 +1,7 @@
 import { OrbitControls } from '@react-three/drei';
 import React, { useMemo, useRef, useEffect } from 'react';
 import * as THREE from 'three/webgpu';
-import { PointCloud, DataCube, FlatMap, Sphere, CountryBorders, AxisLines, SphereBlocks, FlatBlocks, KeyFramePreviewer } from '@/components/plots';
+import { PointCloud, DataCube, FlatMap, Sphere, CountryBorders, AxisLines, SphereBlocks, FlatBlocks, KeyFramePreviewer, TransformGroup } from '@/components/plots';
 import { Canvas, invalidate, useThree } from '@react-three/fiber';
 import { createDataTexture } from '@/gpu/textures';
 import { useAnalysisStore } from '@/stores/AnalysisStore';
@@ -246,28 +246,20 @@ const Plot = () => {
         dpr={[DPR,DPR]}
       >
         <KeyFramePreviewer/>
-        {show && <CountryBorders/>}
         <ExportCanvas show={show}/>
         {show && <AxisLines />}
-        {plotType == "volume" && show && 
-            <DataCube />
-        }
-        {plotType == "point-cloud" && show &&
-          <>
-            <PointCloud/>
-          </> 
-        }
+        {show && <TransformGroup>
+          <CountryBorders/>
+          {plotType == "volume" && <DataCube />}
+          {plotType == "point-cloud" && <PointCloud/>}
+          {plotType == "flat" && (displaceFaces ? <FlatBlocks /> : <FlatMap />)}
+        </TransformGroup>}
         {plotType == "sphere" && show && 
           <>
             {displaceFaces ? <SphereBlocks /> : <Sphere /> }
           </>
         }
         <MemoOrbit isFlat={plotType == "flat"} />
-        {plotType == "flat" && show && <>
-          {!displaceFaces && <FlatMap /> }
-          {displaceFaces && <FlatBlocks />}
-        </>
-        }
       </Canvas>
     </div>
   )

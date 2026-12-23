@@ -5,7 +5,7 @@ import { usePlotStore } from '@/stores/PlotStore';
 import { useDimAxis } from '@/hooks';
 import { useFrame } from '@react-three/fiber';
 import proj4, { Converter } from 'proj4';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three/webgpu';
 import { useShallow } from 'zustand/shallow';
 import { sampleCRS } from '@/gpu/textures/ProjectionUtils';
@@ -177,20 +177,20 @@ const CountryBorders = () => {
     const {dataShape, shape, borderCompatible} = useGlobalStore(useShallow(s => ({
         dataShape: s.dataShape, shape: s.shape, borderCompatible: s.borderCompatible
     })))
-    const {zRange, plotType, showBorders, timeScale, rotateFlat, pointSize, useBorderTexture, is360Deg} = usePlotStore(useShallow(s => ({
+    const {zRange, plotType, showBorders, timeScale, pointSize, useBorderTexture, is360Deg} = usePlotStore(useShallow(s => ({
         zRange: s.zRange, plotType: s.plotType, showBorders: s.showBorders, timeScale: s.timeScale, 
-        rotateFlat: s.rotateFlat, pointSize: s.pointSize, useBorderTexture: s.useBorderTexture, is360Deg: s.is360Deg
+        pointSize: s.pointSize, useBorderTexture: s.useBorderTexture, is360Deg: s.is360Deg
     })))
     const {analysisMode, analysisDim:axis} = useAnalysisStore(useShallow(s => s))
+    const groupRef = useRef<THREE.Group>(null)
     const spherize = plotType === 'sphere';
     useFrame(({camera})=>{
-        if (spherize){return;}
-        if (Math.abs(camera.rotation.z) > Math.PI/2 ){
-            setSwapSides(true)
-        }
-        else{
-            if (swapSides){setSwapSides(false)}
-        }
+        const group = groupRef.current
+        if (spherize || !group) return;
+        // Viewing direction in data space, so the borders stay on the near side of a transformed plot
+        const viewDir = camera.getWorldDirection(new THREE.Vector3())
+            .transformDirection(group.matrixWorld.clone().invert())
+        setSwapSides(viewDir.z > 0)
     })
     useEffect(()=>{
         fetch('./ne_110m_coastline.json')
@@ -213,7 +213,7 @@ const CountryBorders = () => {
     if (!borderCompatible) return null; // e.g. bigint coords on x/y
     return(
         <group
-            rotation={[rotateFlat ? -Math.PI/2 : 0, 0, 0]}
+            ref={groupRef}
             scale={[globalScale, globalScale * (spherize ? 1 : (2 / aspectRatio)), globalScale]}
         >
             <group 
