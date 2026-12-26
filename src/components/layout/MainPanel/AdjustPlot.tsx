@@ -3,7 +3,7 @@ import React, {useState, useEffect, useRef, useCallback, useMemo} from 'react'
 import { useAnalysisStore } from '@/stores/AnalysisStore';
 import { useGlobalStore } from '@/stores/GlobalStore';
 import { usePlotStore } from '@/stores/PlotStore';
-import { usePlotTransformStore } from '@/stores/PlotTransformStore';
+import { IDENTITY_ORIENTATION } from '@/lib/plotTransform';
 import '../css/MainPanel.css'
 import { useShallow } from 'zustand/shallow';
 import { SliderThumbs } from '@/components/widgets/SliderThumbs';
@@ -438,8 +438,8 @@ function resetViz(){
         displaceFaces: true,
         fillValue: undefined,
         maskValue: 0,
+        orientation: IDENTITY_ORIENTATION,
     })
-    usePlotTransformStore.getState().resetTransforms();
     resetProjection();
 }
 

@@ -3,26 +3,49 @@ import { Button } from '../ui';
 import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover"
 import { FaArrowRotateRight } from 'react-icons/fa6';
 import { IoMdSwap } from 'react-icons/io';
-import { usePlotTransformStore } from '@/stores/PlotTransformStore';
-import { useShallow } from 'zustand/shallow';
 import { Mirror } from '../widgets/Icons';
 import { ChevronLeft } from 'lucide-react';
 import { useIsMobile, usePlotTransform } from '@/hooks';
-import { IDENTITY_ORIENTATION, mirror, quarterTurn } from '@/lib/plotTransform';
+import { AXIS_COLORS, IDENTITY_ORIENTATION, mirror, quarterTurn, type Orientation } from '@/lib/plotTransform';
 import { usePlotStore } from '@/stores/PlotStore';
 
-// The icons animate with each click. They don't describe the orientation
-const NO_TURNS = { x: 0, z: 0 }
-const NO_FLIPS = [false, false, false]
+const STILL_ICONS = { turnX: 0, turnZ: 0, flips: [false, false, false] }
+const [X_COLOR, , Z_COLOR] = AXIS_COLORS
+
+type RotateButtonProps = { label: string; color: string; turns: number; direction: number; onClick: () => void }
+
+const RotateButton = ({ label, color, turns, direction, onClick }: RotateButtonProps) => (
+    <button
+        className='cursor-pointer flex flex-col items-center gap-1'
+        aria-label={`Rotate ${label}`}
+        onClick={onClick}
+    >
+        <div className='relative'>
+            <div
+                className='absolute top-1/2 left-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full'
+                style={{ backgroundColor: color }}
+            />
+            <FaArrowRotateRight
+                size={30}
+                style={{
+                    transition: '0.2s',
+                    rotate: `${turns * 90}deg`,
+                    scale: `${direction} 1`
+                }}
+            />
+        </div>
+        <span className='text-xs' style={{ color }}>{label}</span>
+    </button>
+)
 
 export const Transformations = () => {
-    const {showTransformAxis, setOrientation, setShowTransformAxis, resetTransforms} = usePlotTransformStore(useShallow(s => s))
-    const orientation = usePlotTransform() // What is on screen, so each click builds on what the user sees
+    const showTransformAxis = usePlotStore(s => s.showTransformAxis)
+    const orientation = usePlotTransform()
     const hasDepth = usePlotStore(s => s.plotType !== 'flat' || s.displaceFaces)
     const [showTransform, setShowTransform] = useState(false)
     const [rotDir, setRotDir] = useState(1)
-    const [iconTurns, setIconTurns] = useState(NO_TURNS)
-    const [iconFlips, setIconFlips] = useState(NO_FLIPS)
+    const [clickedIcons, setClickedIcons] = useState(STILL_ICONS)
+    const icons = orientation === IDENTITY_ORIENTATION ? STILL_ICONS : clickedIcons 
     const canMirror = (axis: 0 | 1 | 2) => hasDepth || orientation[axis].source !== 2; // Mirroring a plane along its depth does nothing
     const canReset = orientation.some(({source, reversed}, i) =>
         source !== IDENTITY_ORIENTATION[i].source || (reversed && (hasDepth || source !== 2)));
@@ -31,23 +54,22 @@ export const Transformations = () => {
         { label: 'Y', axis: 1, className: 'rotate-90' },
         { label: 'Z', axis: 2, className: 'rotate-45' },
     ] as const).filter(({axis}) => canMirror(axis))
-    function RotateX(){
-        setOrientation(rotDir > 0 ? quarterTurn(orientation, 1, 2) : quarterTurn(orientation, 2, 1));
-        setIconTurns({...iconTurns, x: iconTurns.x + rotDir});
+    function transform(newOrientation: Orientation, movedIcons: Partial<typeof STILL_ICONS>){
+        usePlotStore.setState({orientation: newOrientation});
+        setClickedIcons({...icons, ...movedIcons});
     }
-    function RotateZ(){ // Clockwise from the front, like its icon
-        setOrientation(rotDir > 0 ? quarterTurn(orientation, 1, 0) : quarterTurn(orientation, 0, 1));
-        setIconTurns({...iconTurns, z: iconTurns.z + rotDir});
+    function RotateX(){
+        transform(rotDir > 0 ? quarterTurn(orientation, 1, 2) : quarterTurn(orientation, 2, 1), {turnX: icons.turnX + rotDir});
+    }
+    function RotateZ(){ 
+        transform(rotDir > 0 ? quarterTurn(orientation, 1, 0) : quarterTurn(orientation, 0, 1), {turnZ: icons.turnZ + rotDir});
     }
     function MirrorAxis(axis: 0 | 1 | 2){
-        setOrientation(mirror(orientation, axis));
-        setIconFlips(iconFlips.map((flipped, i) => i === axis ? !flipped : flipped));
+        transform(mirror(orientation, axis), {flips: icons.flips.map((flipped, i) => i === axis ? !flipped : flipped)});
     }
     function ResetTransforms(){
-        resetTransforms();
+        usePlotStore.setState({orientation: IDENTITY_ORIENTATION});
         setRotDir(1);
-        setIconTurns(NO_TURNS);
-        setIconFlips(NO_FLIPS);
     }
     const isMobile = useIsMobile();
     const popoverSide = isMobile ? "top" : "left";
@@ -71,7 +93,7 @@ export const Transformations = () => {
                         <div className='col-span-2 flex space-around items-center'>
                         <Button
                             variant='outline'
-                            onClick={()=>setShowTransformAxis(!showTransformAxis)}
+                            onClick={()=>usePlotStore.setState({showTransformAxis: !showTransformAxis})}
                         >
                             {showTransformAxis ? 'Hide' : 'Show'} Axis
                         </Button>
@@ -89,73 +111,14 @@ export const Transformations = () => {
                         <div
                         className='col-span-2 grid grid-cols-3 w-full place-items-center'
                         >
-                        <div className='flex flex-col items-center gap-1'>
-                        <button
-                            style={{
-                            position:'relative',
-                            }}
-                            className='cursor-pointer'
-                            aria-label='Rotate X'
-                            onClick={RotateX}
-                        >
-                            <div 
-                            style={{
-                                position:'absolute',
-                                top:'50%',
-                                left:0,
-                                width:'200%',
-                                transform:'translateX(-25%)',
-                                borderTop:'2px solid red',
-                                borderBottom:'2px solid red',
-                            }}
-                            />
-                            <FaArrowRotateRight 
-                            size={30}
-                            style={{
-                                transition:'0.2s',
-                                rotate:`${iconTurns.x*90}deg`,
-                                scale:`${rotDir} 1`
-                            }}
-                            />
-                        </button>
-                        <span className='text-xs'>X</span>
-                        </div>
+                        <RotateButton label='X' color={X_COLOR} turns={icons.turnX} direction={rotDir} onClick={RotateX} />
                         <button
                             className='cursor-pointer transition-transform duration-150 active:scale-[0.85]'
                             onClick={()=>setRotDir(rotDir*-1)}
                         >
                             <IoMdSwap size={25}/>
                         </button>
-                        <div className='flex flex-col items-center gap-1'>
-                        <button
-                            style={{
-                            position:'relative',
-                            }}
-                            className='cursor-pointer'
-                            aria-label='Rotate Z'
-                            onClick={RotateZ}
-                        >
-                            <div 
-                            style={{
-                                position:'absolute',
-                                top:'50%',
-                                left:'50%',
-                                transform:'translate(-50%,-50%)',
-                                borderRadius:'4px',
-                                border: '4px solid red',
-                            }}
-                            />
-                            <FaArrowRotateRight 
-                            size={30}
-                            style={{
-                                transition:'0.2s',
-                                rotate:`${iconTurns.z*90}deg`,
-                                scale:`${rotDir} 1`
-                            }}
-                            />
-                        </button>
-                        <span className='text-xs'>Z</span>
-                        </div>
+                        <RotateButton label='Z' color={Z_COLOR} turns={icons.turnZ} direction={rotDir} onClick={RotateZ} />
                         </div>
                         
                         {/* Mirror */}
@@ -171,13 +134,15 @@ export const Transformations = () => {
                                     onClick={()=>MirrorAxis(axis)}
                                 >
                                     <Mirror
+                                        size={32}
+                                        color={AXIS_COLORS[axis]}
                                         style={{
                                             transition:'0.2s',
-                                            transform:`scaleX(${iconFlips[axis] ? -1 : 1})`
+                                            transform:`scaleX(${icons.flips[axis] ? -1 : 1})`
                                         }}
-                                        className={`size-8 ${className}`}
+                                        className={className}
                                     />
-                                    <span className='text-xs'>{label}</span>
+                                    <span className='text-xs' style={{color: AXIS_COLORS[axis]}}>{label}</span>
                                 </button>
                             ))}
                         </div>

@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import * as THREE from "three";
+import { IDENTITY_ORIENTATION, type Orientation } from "@/lib/plotTransform";
 
 type PlotState ={
   plotType: string;
@@ -46,6 +47,8 @@ type PlotState ={
   xSlice: [number  , number | null],
   interpPixels: boolean;
   useOrtho: boolean;
+  orientation: Orientation; // How the plot is rotated and mirrored for display
+  showTransformAxis: boolean;
   fillValue: number | undefined,
   coarsen: boolean, //Seperate from zarr store so dependencies don't update when changing coarsen in a menu
   kernel:{kernelSize:number, kernelDepth:number}
@@ -159,6 +162,8 @@ export const usePlotStore = create<PlotState>((set, get) => ({
   xSlice: [0, null],
   interpPixels: false,
   useOrtho: false,
+  orientation: IDENTITY_ORIENTATION,
+  showTransformAxis: false,
   fillValue: undefined, // This is the value for masking out. 
   coarsen: false,
   kernel:{kernelDepth:1, kernelSize:1},

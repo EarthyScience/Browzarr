@@ -75,6 +75,7 @@ const plotValues = [
     'xSlice',
     'interpPixels',
     'useOrtho',
+    'orientation',
     'fillValue',
     'coarsen',
     'kernel',

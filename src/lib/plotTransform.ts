@@ -3,8 +3,9 @@ import * as THREE from 'three';
 /** Which data axis (0 = x, 1 = y, 2 = z) lies along a displayed axis, and whether it runs backwards */
 export type DisplayAxis = { source: 0 | 1 | 2; reversed: boolean };
 
-/** The data axes along the displayed x, y and z */
 export type Orientation = [DisplayAxis, DisplayAxis, DisplayAxis];
+
+export const AXIS_COLORS = ['#e53935', '#43a047', '#1e88e5'] as const;
 
 export const IDENTITY_ORIENTATION: Orientation = [
     { source: 0, reversed: false },
@@ -12,10 +13,8 @@ export const IDENTITY_ORIENTATION: Orientation = [
     { source: 2, reversed: false },
 ];
 
-/** The same axis, running the other way */
 export const flip = ({ source, reversed }: DisplayAxis): DisplayAxis => ({ source, reversed: !reversed });
 
-/** Turns the plot a quarter, moving displayed axis `from` onto displayed axis `to` */
 export const quarterTurn = (orientation: Orientation, from: 0 | 1 | 2, to: 0 | 1 | 2): Orientation => {
     const next: Orientation = [...orientation];
     next[from] = flip(orientation[to]);
@@ -23,14 +22,12 @@ export const quarterTurn = (orientation: Orientation, from: 0 | 1 | 2, to: 0 | 1
     return next;
 };
 
-/** Mirrors the plot along a displayed axis */
 export const mirror = (orientation: Orientation, axis: 0 | 1 | 2): Orientation => {
     const next: Orientation = [...orientation];
     next[axis] = flip(orientation[axis]);
     return next;
 };
 
-/** Matrix taking data space to display space */
 export const getOrientationMatrix = (orientation: Orientation) => {
     const rows = orientation.flatMap(({ source, reversed }) =>
         [0, 1, 2, 3].map(column => column === source ? (reversed ? -1 : 1) : 0));

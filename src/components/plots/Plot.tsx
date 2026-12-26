@@ -27,8 +27,8 @@ const TransectNotice = () =>{
   )
 }
 const Orbiter = ({isFlat} : {isFlat  : boolean}) =>{
-  const {resetCamera, useOrtho, displaceFaces, cameraPosition, overRideCamera} = usePlotStore(useShallow(s => ({
-    resetCamera: s.resetCamera, useOrtho: s.useOrtho, displaceFaces: s.displaceFaces, 
+  const {resetCamera, useOrtho, cameraPosition, overRideCamera} = usePlotStore(useShallow(s => ({
+    resetCamera: s.resetCamera, useOrtho: s.useOrtho,
     cameraPosition: s.cameraPosition, overRideCamera: s.overRideCamera
   })))
   const setCameraRef = useImageExportStore(s => s.setCameraRef)
@@ -140,7 +140,6 @@ const Orbiter = ({isFlat} : {isFlat  : boolean}) =>{
   return (
     <OrbitControls 
       ref={orbitRef} 
-      enableRotate={!isFlat || !useOrtho || !displaceFaces} 
       enablePan={true} 
       maxDistance={50}
       minZoom={1} 
