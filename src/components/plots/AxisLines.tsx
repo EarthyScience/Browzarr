@@ -13,7 +13,7 @@ import { usePlotStore } from '@/stores/PlotStore';
 import { useZarrStore } from '@/stores/ZarrStore';
 import { useAxisIndices, useDimAxis, usePlotTransform } from '@/hooks';
 import { parseLoc, coarsenFlatArray } from '@/lib/helpers';
-import type { DisplayAxis } from '@/lib/plotTransform';
+import { flip as flipAxis, type DisplayAxis } from '@/lib/plotTransform';
 import { useCSSVariable } from '../ui';
 import { CanvasText } from './utils/CanvasText';
 
@@ -229,9 +229,8 @@ const CubeAxis = () => {
 
 const FlatAxis = () => {
     const originallyFlat = useGlobalStore(s => s.axisDimArrays.length == 2)
-    const rotateFlat = usePlotStore(s => s.rotateFlat)
     const { analysisMode, analysisDim } = useAnalysisStore(useShallow(s => ({ analysisMode: s.analysisMode, analysisDim: s.analysisDim })))
-    const [xAxis, yAxis] = usePlotTransform()
+    const [xAxis, yAxis, zAxis] = usePlotTransform()
     const { x, y, z } = useDims()
 
     const reduced = analysisMode && !originallyFlat
@@ -244,13 +243,18 @@ const FlatAxis = () => {
         { dim: xDim, half: swap ? 1 / ratio : 1 },
         { dim: yDim, half: swap ? 1 : ratio },
     ]
-    const width = toDisplay(axes, xAxis)
-    const height = toDisplay(axes, yAxis)
+    // Lay the axes in the plane of the plot, which depends on the displayed axis its depth lies along
+    const plane: { right: DisplayAxis, up: DisplayAxis, rotation: [number, number, number] } =
+        xAxis.source === 2 ? { right: zAxis, up: yAxis, rotation: [0, -Math.PI / 2, 0] } // Upright, read from the left
+        : yAxis.source === 2 ? { right: xAxis, up: flipAxis(zAxis), rotation: [-Math.PI / 2, 0, 0] } // Lying down, read from above
+        : { right: xAxis, up: yAxis, rotation: [0, 0, 0] }
+    const width = toDisplay(axes, plane.right)
+    const height = toDisplay(axes, plane.up)
 
     return (
-        <group rotation={[rotateFlat ? -Math.PI / 2 : 0, 0, 0]}>
-            <Axis key={xAxis.source} {...width} position={[0, -height.half - EDGE_GAP, 0]} />
-            <Axis key={yAxis.source} {...height} vertical flip position={[-width.half - EDGE_GAP, 0, 0]} />
+        <group rotation={plane.rotation}>
+            <Axis key={plane.right.source} {...width} position={[0, -height.half - EDGE_GAP, 0]} />
+            <Axis key={plane.up.source} {...height} vertical flip position={[-width.half - EDGE_GAP, 0, 0]} />
         </group>
     )
 }

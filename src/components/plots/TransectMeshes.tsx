@@ -104,7 +104,8 @@ export const SquareMeshes = () => {
 		for (const [_tsID, tsObj] of Object.entries(timeSeries)){
 			const {normal, uv, color} = tsObj
 			if (normal.z != 1) break; // It should never be, but just in case, flat versions only do time. Skip all of these.
-			let geometry = new THREE.PlaneGeometry(1, 1)
+			// Flat markers are thin boxes so they stick out on both sides of the plot
+			const geometry = isSphere ? new THREE.PlaneGeometry(1, 1) : new THREE.BoxGeometry(1, 1, 0.002)
 			// Color from 0-255 to 0-1 range
 			const thisColor = color.map((c: number) => Math.pow((c/255), 2.2)) // Gamma correct the color
 			const material = new THREE.MeshBasicMaterial({color: new THREE.Color(...thisColor)});
@@ -130,7 +131,7 @@ export const SquareMeshes = () => {
 				const sqScale = 2/xSteps
 				const posX = (uvX-0.5)*2;
 				const posY = (uvY-0.5)*2*aspect;
-				position = new THREE.Vector3(posX, posY, 0.001)
+				position = new THREE.Vector3(posX, posY, 0)
 				geometry.scale(sqScale,sqScale,1)
 			}
 			mesh.position.set(position.x, position.y, position.z)			

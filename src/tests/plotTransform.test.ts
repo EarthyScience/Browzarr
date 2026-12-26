@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { flattenOrientation, getOrientationMatrix, IDENTITY_ORIENTATION, mirror, quarterTurn, type Orientation } from '../lib/plotTransform';
+import { getOrientationMatrix, IDENTITY_ORIENTATION, mirror, quarterTurn, type Orientation } from '../lib/plotTransform';
 
 const turn = (x: number, z: number) => new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(x * Math.PI / 2, 0, z * Math.PI / 2));
 
@@ -29,11 +29,5 @@ describe('plot orientation', () => {
             }
         }
         expect(seen.size).toBe(48);
-    });
-
-    it('keeps flat plots in their plane', () => {
-        const turned = quarterTurn(IDENTITY_ORIENTATION, 1, 0);
-        expect(flattenOrientation(mirror(turned, 2))).toEqual(turned);
-        expect(flattenOrientation(quarterTurn(turned, 1, 2))).toEqual(IDENTITY_ORIENTATION);
     });
 });

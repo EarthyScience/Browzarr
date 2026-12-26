@@ -189,8 +189,7 @@ const Plot = () => {
     to flat or vice-versa causes the app to freeze. So this tells us if the last style
     was a unique projection to know whether or not we should reproject.
     `
-  useEffect(()=>{ // Rotates flat back when changing away
-    usePlotStore.setState({rotateFlat: false})
+  useEffect(()=>{
     const thisUnique = ['sphere','point-cloud'].includes(plotType)
     if ((thisUnique || prevUniqueRep.current != thisUnique) && remapTexture)reproject(); // Reproject if unique unless changing from unique to non-unique. Also only if already remapped
     prevUniqueRep.current = thisUnique;

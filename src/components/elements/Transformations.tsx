@@ -18,17 +18,19 @@ const NO_FLIPS = [false, false, false]
 export const Transformations = () => {
     const {showTransformAxis, setOrientation, setShowTransformAxis, resetTransforms} = usePlotTransformStore(useShallow(s => s))
     const orientation = usePlotTransform() // What is on screen, so each click builds on what the user sees
-    const isFlat = usePlotStore(s => s.plotType === 'flat') // Flat plots only transform within their plane
+    const hasDepth = usePlotStore(s => s.plotType !== 'flat' || s.displaceFaces)
     const [showTransform, setShowTransform] = useState(false)
     const [rotDir, setRotDir] = useState(1)
     const [iconTurns, setIconTurns] = useState(NO_TURNS)
     const [iconFlips, setIconFlips] = useState(NO_FLIPS)
-    const canReset = orientation.some(({source, reversed}, i) => reversed || source !== IDENTITY_ORIENTATION[i].source);
-    const mirrors = [
+    const canMirror = (axis: 0 | 1 | 2) => hasDepth || orientation[axis].source !== 2; // Mirroring a plane along its depth does nothing
+    const canReset = orientation.some(({source, reversed}, i) =>
+        source !== IDENTITY_ORIENTATION[i].source || (reversed && (hasDepth || source !== 2)));
+    const mirrors = ([
         { label: 'X', axis: 0, className: '' },
         { label: 'Y', axis: 1, className: 'rotate-90' },
-        ...(isFlat ? [] : [{ label: 'Z', axis: 2, className: 'rotate-45' } as const]),
-    ] as const
+        { label: 'Z', axis: 2, className: 'rotate-45' },
+    ] as const).filter(({axis}) => canMirror(axis))
     function RotateX(){
         setOrientation(rotDir > 0 ? quarterTurn(orientation, 1, 2) : quarterTurn(orientation, 2, 1));
         setIconTurns({...iconTurns, x: iconTurns.x + rotDir});
@@ -87,7 +89,7 @@ export const Transformations = () => {
                         <div
                         className='col-span-2 grid grid-cols-3 w-full place-items-center'
                         >
-                        {isFlat ? <div/> : <div className='flex flex-col items-center gap-1'>
+                        <div className='flex flex-col items-center gap-1'>
                         <button
                             style={{
                             position:'relative',
@@ -117,7 +119,7 @@ export const Transformations = () => {
                             />
                         </button>
                         <span className='text-xs'>X</span>
-                        </div>}
+                        </div>
                         <button
                             className='cursor-pointer transition-transform duration-150 active:scale-[0.85]'
                             onClick={()=>setRotDir(rotDir*-1)}

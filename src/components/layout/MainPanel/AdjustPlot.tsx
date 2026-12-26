@@ -221,7 +221,7 @@ const PointOptions = () => {
 }
 
 const FlatOptions = () => {
-    const {displacement, displaceFaces, offsetNegatives, rotateFlat,
+    const {displacement, displaceFaces, offsetNegatives,
         setDisplacement, setDisplaceFaces, setOffsetNegatives, setResetCamera} = usePlotStore(useShallow(s => s))
     return (
         <>
@@ -233,7 +233,6 @@ const FlatOptions = () => {
                 onClick={()=>{
                     if (displaceFaces) setResetCamera(!usePlotStore.getState().resetCamera)
                     setDisplaceFaces(!displaceFaces)
-                    usePlotStore.setState({rotateFlat: false})
                 }}
             />
             <Hider show={displaceFaces}>
@@ -246,7 +245,6 @@ const FlatOptions = () => {
                         onChange={setDisplacement}
                     />
                     <SwitchField id='offset-switch' label='Offset negatives' checked={offsetNegatives} onChange={setOffsetNegatives} />
-                    <SwitchField id='rotate-switch' label='Rotate' checked={rotateFlat} onChange={e => usePlotStore.setState({rotateFlat: e})} />
                 </Group>
             </Hider>
         </>

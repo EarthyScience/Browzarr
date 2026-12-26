@@ -12,7 +12,8 @@ export const IDENTITY_ORIENTATION: Orientation = [
     { source: 2, reversed: false },
 ];
 
-const flip = ({ source, reversed }: DisplayAxis): DisplayAxis => ({ source, reversed: !reversed });
+/** The same axis, running the other way */
+export const flip = ({ source, reversed }: DisplayAxis): DisplayAxis => ({ source, reversed: !reversed });
 
 /** Turns the plot a quarter, moving displayed axis `from` onto displayed axis `to` */
 export const quarterTurn = (orientation: Orientation, from: 0 | 1 | 2, to: 0 | 1 | 2): Orientation => {
@@ -28,10 +29,6 @@ export const mirror = (orientation: Orientation, axis: 0 | 1 | 2): Orientation =
     next[axis] = flip(orientation[axis]);
     return next;
 };
-
-/** A flat plot can only be transformed within its own plane, so it ignores depth and anything that tips it over */
-export const flattenOrientation = (orientation: Orientation): Orientation =>
-    orientation[2].source === 2 ? [orientation[0], orientation[1], IDENTITY_ORIENTATION[2]] : IDENTITY_ORIENTATION;
 
 /** Matrix taking data space to display space */
 export const getOrientationMatrix = (orientation: Orientation) => {

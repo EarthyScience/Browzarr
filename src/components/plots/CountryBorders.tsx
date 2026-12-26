@@ -218,7 +218,7 @@ const CountryBorders = () => {
         >
             <group 
                 visible={showBorders && !useBorderTexture && (!analysisMode || !axis)}
-                position={(spherize || isFlatMap) ? [0,0,(isFlatMap ? 0.001 : 0)] : [0, 0, swapSides ? zRange[0]*(depthScale) : zRange[1]*(depthScale)]} // I don't know what value to use here. THis seems okay but not perfect
+                position={(spherize || isFlatMap) ? [0,0,(isFlatMap ? (swapSides ? -0.001 : 0.001) : 0)] : [0, 0, swapSides ? zRange[0]*(depthScale) : zRange[1]*(depthScale)]} // I don't know what value to use here. THis seems okay but not perfect
                 rotation={[0, 0, 0]} 
             >
                 {coastLines && <Borders features={coastLines} />}
