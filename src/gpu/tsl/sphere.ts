@@ -1,10 +1,10 @@
 import * as u from './utils/uniforms'
 import * as h from './utils/commonHelpers';
 import * as THREE from 'three/webgpu'
-import { Fn, normalize, vec4, If, float,
+import { abs, cross, dot, Fn, normalize, vec3, vec4, If, float,
     fract, select, cos, positionGeometry,
-    texture} from 'three/tsl';
-import { lit, meshNDotL } from './utils/lighting';
+    texture, varyingProperty} from 'three/tsl';
+import { lit, sunLocal } from './utils/lighting';
 
 const maskAndBorder = Fn( () => {
     const result = vec4( 0, 0, 0, - 1 ).toVar( 'maskResult' );
@@ -50,13 +50,13 @@ const sphereColor = Fn( () => {
     return Color
 })
 
-const sphereVertex = Fn(() =>{
-    const sampleCoord = h.giveUV( positionGeometry ).toVar("sampleCoord");
-    const newPosition = positionGeometry.toVar('newPosition');
+// Displaced position of a point on the unit sphere
+const displaced = Fn(([normal] : [any]) =>{
+    const sampleCoord = h.giveUV( normal ).toVar();
+    const newPosition = normal.toVar();
     If( h.inUnitSquare( sampleCoord ), () => {
-        const normal = normalize( positionGeometry );
         const {localCoord, textureIdx} = h.getLocalCoord(sampleCoord.xy)
-        const dispStrength = float( 0 ).toVar( 'dispStrength' );
+        const dispStrength = float( 0 ).toVar();
         If( u.bivariate, () => {
             dispStrength.assign( h.sample2ToOrder( localCoord, textureIdx, u.bivariateSelection ).r );
         } ).Else( () => {
@@ -69,10 +69,27 @@ const sphereVertex = Fn(() =>{
     return newPosition;
 })
 
+const vNormal = varyingProperty( 'vec3', 'vSphereNormal' );
+
+// Also writes vNormal, the smooth normal of the displaced surface, from two neighbours about one triangle edge away
+const sphereVertex = Fn(() => {
+    const normal = normalize( positionGeometry ).toVar();
+    const position = displaced( normal ).toVar();
+    vNormal.assign( normal );
+    If( u.useLighting, () => {
+        const ref = select( abs( normal.y ).greaterThan( 0.9 ), vec3( 1, 0, 0 ), vec3( 0, 1, 0 ) ); // Never parallel to normal
+        const tangent = normalize( cross( ref, normal ) ).toVar();
+        const bitangent = cross( normal, tangent ).toVar();
+        const edge = (axis: any) => displaced( normalize( normal.add( axis.mul( u.sphereEpsilon ) ) ).toVar() ).sub( position ).toVar();
+        vNormal.assign( normalize( cross( edge( tangent ), edge( bitangent ) ) ) );
+    });
+    return position;
+})
+
 export function createSphereMaterial(){
     const material = new THREE.NodeMaterial();
     material.transparent = true;
     material.positionNode = sphereVertex();
-    material.colorNode = lit( Fn( () => h.overlayOr( maskAndBorder().toVar( 'early' ), () => sphereColor() ) )(), meshNDotL() );
+    material.colorNode = lit( Fn( () => h.overlayOr( maskAndBorder().toVar( 'early' ), () => sphereColor() ) )(), dot( normalize( vNormal ), sunLocal() ) );
     return material
 }
