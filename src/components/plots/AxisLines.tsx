@@ -13,7 +13,7 @@ import { usePlotStore } from '@/stores/PlotStore';
 import { useZarrStore } from '@/stores/ZarrStore';
 import { useAxisIndices, useDimAxis, usePlotTransform } from '@/hooks';
 import { parseLoc, coarsenFlatArray } from '@/lib/helpers';
-import { getDisplayAxes, type DisplayAxis } from '@/lib/plotTransform';
+import type { DisplayAxis } from '@/lib/plotTransform';
 import { useCSSVariable } from '../ui';
 import { CanvasText } from './utils/CanvasText';
 
@@ -161,7 +161,7 @@ const CubeAxis = () => {
         xRange: s.xRange, yRange: s.yRange, zRange: s.zRange, plotType: s.plotType,
         timeScale: s.timeScale, animProg: s.animProg, coarsen: s.coarsen
     })))
-    const transform = usePlotTransform()
+    const displayAxes = usePlotTransform()
     const dims = useDims()
     const [xValues, yValues, zValues] = [dims.x.values, dims.y.values, dims.z.values]
     const { x, y, z } = useMemo(() => {
@@ -196,7 +196,6 @@ const CubeAxis = () => {
         { dim: { ...dims.y, values: y }, half: halfY, range: yRange },
         { dim: { ...dims.z, values: z }, half: halfZ, range: zRange, indexShift: Math.floor(z.length * animProg) },
     ]
-    const displayAxes = getDisplayAxes(transform)
     const [width, height, depth] = displayAxes.map(axis => toDisplay(axes, axis))
     const [widthKey, heightKey, depthKey] = displayAxes.map(axis => axis.source) // Tick settings follow the dimension
 
@@ -232,7 +231,7 @@ const FlatAxis = () => {
     const originallyFlat = useGlobalStore(s => s.axisDimArrays.length == 2)
     const rotateFlat = usePlotStore(s => s.rotateFlat)
     const { analysisMode, analysisDim } = useAnalysisStore(useShallow(s => ({ analysisMode: s.analysisMode, analysisDim: s.analysisDim })))
-    const transform = usePlotTransform()
+    const [xAxis, yAxis] = usePlotTransform()
     const { x, y, z } = useDims()
 
     const reduced = analysisMode && !originallyFlat
@@ -245,7 +244,6 @@ const FlatAxis = () => {
         { dim: xDim, half: swap ? 1 / ratio : 1 },
         { dim: yDim, half: swap ? 1 : ratio },
     ]
-    const [xAxis, yAxis] = getDisplayAxes(transform)
     const width = toDisplay(axes, xAxis)
     const height = toDisplay(axes, yAxis)
 

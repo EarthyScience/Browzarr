@@ -1,42 +1,20 @@
 import { create } from 'zustand';
+import { IDENTITY_ORIENTATION, type Orientation } from '@/lib/plotTransform';
 
-export type PlotTransform = {
-    rotateX: number; // Quarter turns. Unbounded so the icons keep spinning the same way
-    rotateZ: number;
-    mirrorX: boolean; // Mirrors act along the displayed axes, after rotation
-    mirrorY: boolean;
-    mirrorZ: boolean;
-};
-
-type PlotTransformState = PlotTransform & {
+type PlotTransformState = {
+    orientation: Orientation;
     showTransformAxis: boolean;
 
-    setRotateX: (rotateX: number) => void;
-    setRotateZ: (rotateZ: number) => void;
-    setMirrorX: (mirrorX: boolean) => void;
-    setMirrorY: (mirrorY: boolean) => void;
-    setMirrorZ: (mirrorZ: boolean) => void;
+    setOrientation: (orientation: Orientation) => void;
     setShowTransformAxis: (showTransformAxis: boolean) => void;
     resetTransforms: () => void;
 };
 
-export const IDENTITY_TRANSFORM: PlotTransform = {
-    rotateX: 0,
-    rotateZ: 0,
-    mirrorX: false,
-    mirrorY: false,
-    mirrorZ: false,
-};
-
 export const usePlotTransformStore = create<PlotTransformState>((set) => ({
-    ...IDENTITY_TRANSFORM,
+    orientation: IDENTITY_ORIENTATION,
     showTransformAxis: false,
 
-    setRotateX: (rotateX) => set({ rotateX }),
-    setRotateZ: (rotateZ) => set({ rotateZ }),
-    setMirrorX: (mirrorX) => set({ mirrorX }),
-    setMirrorY: (mirrorY) => set({ mirrorY }),
-    setMirrorZ: (mirrorZ) => set({ mirrorZ }),
+    setOrientation: (orientation) => set({ orientation }),
     setShowTransformAxis: (showTransformAxis) => set({ showTransformAxis }),
-    resetTransforms: () => set(IDENTITY_TRANSFORM),
+    resetTransforms: () => set({ orientation: IDENTITY_ORIENTATION }),
 }));

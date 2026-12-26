@@ -7,25 +7,45 @@ import { usePlotTransformStore } from '@/stores/PlotTransformStore';
 import { useShallow } from 'zustand/shallow';
 import { Mirror } from '../widgets/Icons';
 import { ChevronLeft } from 'lucide-react';
-import { useIsMobile } from '@/hooks';
+import { useIsMobile, usePlotTransform } from '@/hooks';
+import { IDENTITY_ORIENTATION, mirror, quarterTurn } from '@/lib/plotTransform';
 import { usePlotStore } from '@/stores/PlotStore';
 
+// The icons animate with each click. They don't describe the orientation
+const NO_TURNS = { x: 0, z: 0 }
+const NO_FLIPS = [false, false, false]
 
 export const Transformations = () => {
-    const {rotateX, rotateZ, mirrorX, mirrorY, mirrorZ, showTransformAxis,
-        setRotateX, setRotateZ, setMirrorX, setMirrorY, setMirrorZ, setShowTransformAxis, resetTransforms} = usePlotTransformStore(useShallow(s => s))
+    const {showTransformAxis, setOrientation, setShowTransformAxis, resetTransforms} = usePlotTransformStore(useShallow(s => s))
+    const orientation = usePlotTransform() // What is on screen, so each click builds on what the user sees
     const isFlat = usePlotStore(s => s.plotType === 'flat') // Flat plots only transform within their plane
     const [showTransform, setShowTransform] = useState(false)
     const [rotDir, setRotDir] = useState(1)
-    const canReset = mirrorX || mirrorY || mirrorZ || rotateX % 4 != 0 || rotateZ % 4 != 0;
+    const [iconTurns, setIconTurns] = useState(NO_TURNS)
+    const [iconFlips, setIconFlips] = useState(NO_FLIPS)
+    const canReset = orientation.some(({source, reversed}, i) => reversed || source !== IDENTITY_ORIENTATION[i].source);
     const mirrors = [
-        { label: 'X', active: mirrorX, setActive: setMirrorX, className: '' },
-        { label: 'Y', active: mirrorY, setActive: setMirrorY, className: 'rotate-90' },
-        ...(isFlat ? [] : [{ label: 'Z', active: mirrorZ, setActive: setMirrorZ, className: 'rotate-45' }]),
-    ]
+        { label: 'X', axis: 0, className: '' },
+        { label: 'Y', axis: 1, className: 'rotate-90' },
+        ...(isFlat ? [] : [{ label: 'Z', axis: 2, className: 'rotate-45' } as const]),
+    ] as const
+    function RotateX(){
+        setOrientation(rotDir > 0 ? quarterTurn(orientation, 1, 2) : quarterTurn(orientation, 2, 1));
+        setIconTurns({...iconTurns, x: iconTurns.x + rotDir});
+    }
+    function RotateZ(){ // Clockwise from the front, like its icon
+        setOrientation(rotDir > 0 ? quarterTurn(orientation, 1, 0) : quarterTurn(orientation, 0, 1));
+        setIconTurns({...iconTurns, z: iconTurns.z + rotDir});
+    }
+    function MirrorAxis(axis: 0 | 1 | 2){
+        setOrientation(mirror(orientation, axis));
+        setIconFlips(iconFlips.map((flipped, i) => i === axis ? !flipped : flipped));
+    }
     function ResetTransforms(){
         resetTransforms();
         setRotDir(1);
+        setIconTurns(NO_TURNS);
+        setIconFlips(NO_FLIPS);
     }
     const isMobile = useIsMobile();
     const popoverSide = isMobile ? "top" : "left";
@@ -74,7 +94,7 @@ export const Transformations = () => {
                             }}
                             className='cursor-pointer'
                             aria-label='Rotate X'
-                            onClick={()=>setRotateX(rotateX + rotDir)}
+                            onClick={RotateX}
                         >
                             <div 
                             style={{
@@ -91,7 +111,7 @@ export const Transformations = () => {
                             size={30}
                             style={{
                                 transition:'0.2s',
-                                rotate:`${rotateX*90}deg`,
+                                rotate:`${iconTurns.x*90}deg`,
                                 scale:`${rotDir} 1`
                             }}
                             />
@@ -111,7 +131,7 @@ export const Transformations = () => {
                             }}
                             className='cursor-pointer'
                             aria-label='Rotate Z'
-                            onClick={()=>setRotateZ(rotateZ + rotDir)}
+                            onClick={RotateZ}
                         >
                             <div 
                             style={{
@@ -127,7 +147,7 @@ export const Transformations = () => {
                             size={30}
                             style={{
                                 transition:'0.2s',
-                                rotate:`${rotateZ*90}deg`,
+                                rotate:`${iconTurns.z*90}deg`,
                                 scale:`${rotDir} 1`
                             }}
                             />
@@ -141,18 +161,17 @@ export const Transformations = () => {
                         <b>Mirror</b>
                         </div>
                         <div className='col-span-2 flex w-full justify-around'>
-                            {mirrors.map(({label, active, setActive, className}) => (
+                            {mirrors.map(({label, axis, className}) => (
                                 <button
                                     key={label}
                                     className='cursor-pointer flex flex-col items-center gap-1'
                                     aria-label={`Mirror ${label}`}
-                                    aria-pressed={active}
-                                    onClick={()=>setActive(!active)}
+                                    onClick={()=>MirrorAxis(axis)}
                                 >
                                     <Mirror
                                         style={{
                                             transition:'0.2s',
-                                            transform:`scaleX(${active ? -1 : 1})`
+                                            transform:`scaleX(${iconFlips[axis] ? -1 : 1})`
                                         }}
                                         className={`size-8 ${className}`}
                                     />

@@ -1,24 +1,39 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { getDisplayAxes, getGroupProps } from '../lib/plotTransform';
+import { flattenOrientation, getOrientationMatrix, IDENTITY_ORIENTATION, mirror, quarterTurn, type Orientation } from '../lib/plotTransform';
 
-describe('getDisplayAxes', () => {
-    it('matches the scene-graph transform for every combination', () => {
-        for (let i = 0; i < 128; i++) {
-            const transform = {
-                rotateX: (i & 3) - 1, // Includes negative turns
-                rotateZ: ((i >> 2) & 3) - 1,
-                mirrorX: Boolean(i & 16),
-                mirrorY: Boolean(i & 32),
-                mirrorZ: Boolean(i & 64),
-            };
-            const { scale, rotation } = getGroupProps(transform);
-            const matrix = new THREE.Matrix4().makeScale(...scale)
-                .multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...rotation)));
-            const data = [1, 2, 3];
-            const expected = new THREE.Vector3(1, 2, 3).applyMatrix4(matrix).toArray().map(Math.round);
-            const actual = getDisplayAxes(transform).map(({ source, reversed }) => reversed ? -data[source] : data[source]);
-            expect(actual, JSON.stringify(transform)).toEqual(expected);
+const turn = (x: number, z: number) => new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(x * Math.PI / 2, 0, z * Math.PI / 2));
+
+// Every button, with the display-space matrix it should apply
+const clicks: [(o: Orientation) => Orientation, THREE.Matrix4][] = [
+    [o => quarterTurn(o, 1, 2), turn(1, 0)],
+    [o => quarterTurn(o, 2, 1), turn(-1, 0)],
+    [o => quarterTurn(o, 0, 1), turn(0, 1)],
+    [o => quarterTurn(o, 1, 0), turn(0, -1)],
+    [o => mirror(o, 0), new THREE.Matrix4().makeScale(-1, 1, 1)],
+    [o => mirror(o, 1), new THREE.Matrix4().makeScale(1, -1, 1)],
+    [o => mirror(o, 2), new THREE.Matrix4().makeScale(1, 1, -1)],
+];
+
+const toInts = (matrix: THREE.Matrix4) => matrix.elements.map(v => Math.round(v) + 0); // + 0 turns -0 into 0
+
+describe('plot orientation', () => {
+    it('applies every click along the displayed axes and reaches all 48 orientations', () => {
+        const seen = new Map([[JSON.stringify(IDENTITY_ORIENTATION), IDENTITY_ORIENTATION]]);
+        for (const orientation of seen.values()) { // Also visits entries added while looping
+            for (const [click, matrix] of clicks) {
+                const next = click(orientation);
+                expect(toInts(getOrientationMatrix(next)))
+                    .toEqual(toInts(matrix.clone().multiply(getOrientationMatrix(orientation))));
+                seen.set(JSON.stringify(next), next);
+            }
         }
+        expect(seen.size).toBe(48);
+    });
+
+    it('keeps flat plots in their plane', () => {
+        const turned = quarterTurn(IDENTITY_ORIENTATION, 1, 0);
+        expect(flattenOrientation(mirror(turned, 2))).toEqual(turned);
+        expect(flattenOrientation(quarterTurn(turned, 1, 2))).toEqual(IDENTITY_ORIENTATION);
     });
 });

@@ -1,14 +1,13 @@
 import { useShallow } from 'zustand/shallow';
+import { flattenOrientation, IDENTITY_ORIENTATION, type Orientation } from '@/lib/plotTransform';
 import { usePlotStore } from '@/stores/PlotStore';
-import { IDENTITY_TRANSFORM, usePlotTransformStore, type PlotTransform } from '@/stores/PlotTransformStore';
+import { usePlotTransformStore } from '@/stores/PlotTransformStore';
 
-/** The transform as it applies to the current plot type */
-export const usePlotTransform = (): PlotTransform => {
+/** The orientation as it applies to the current plot type */
+export const usePlotTransform = (): Orientation => {
     const plotType = usePlotStore(s => s.plotType);
-    return usePlotTransformStore(useShallow(({ rotateX, rotateZ, mirrorX, mirrorY, mirrorZ }): PlotTransform => {
-        if (plotType === 'sphere') return IDENTITY_TRANSFORM;
-        // A flat plot can only be transformed within its own plane
-        if (plotType === 'flat') return { ...IDENTITY_TRANSFORM, rotateZ, mirrorX, mirrorY };
-        return { rotateX, rotateZ, mirrorX, mirrorY, mirrorZ };
+    return usePlotTransformStore(useShallow(({ orientation }) => {
+        if (plotType === 'sphere') return IDENTITY_ORIENTATION;
+        return plotType === 'flat' ? flattenOrientation(orientation) : orientation;
     }));
 };
