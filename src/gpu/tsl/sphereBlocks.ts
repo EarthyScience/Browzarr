@@ -50,7 +50,7 @@ export function createSphereBlocksMaterial(){
     // --- VERTEX --- //
     const lonlat = giveLonLat(thisUV).toVar();
     const position = givePosition(lonlat).toVar();
-    const newV = select(u.remapBorders, texture(u.remapTexture, h.realCoords(thisUV.xy)), thisUV);
+    const newV = select(u.reproject, texture(u.remapTexture, h.realCoords(thisUV.xy)), thisUV);
     const instanceUVVar = newV.toVar();
     const {localCoord, textureIdx} = h.getLocalCoord(instanceUVVar.xy)
     const {strength, isNan, colorIn} = sampleBlockStrength(localCoord, textureIdx);

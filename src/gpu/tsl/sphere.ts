@@ -51,7 +51,7 @@ const sphereColor = Fn( () => {
     const aPosition = positionGeometry.toVar('aPosition');
     const sampleCoord = giveUV(aPosition).toVar('sampleCoord');
     If( inUnitSquare( sampleCoord ), () => {
-        If(u.remapBorders, ()=>{
+        If(u.reproject, ()=>{
             sampleCoord.xy.assign(texture(u.remapTexture, h.realCoords(sampleCoord.xy)))
         })
         const {localCoord, textureIdx} = h.getLocalCoord(sampleCoord)
