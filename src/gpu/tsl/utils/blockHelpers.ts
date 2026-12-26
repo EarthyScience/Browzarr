@@ -89,6 +89,17 @@ export const sampleBlockStrength = (localCoord: any, textureIdx: any) => {
     };
 }
 
+// Fragment-stage block height at any UV, for shadows. Hidden blocks have no height. toDataUV fills in dataUV and maskUV, and returns validity
+export const blockHeight = (uv: any, toDataUV: (cellUV: any) => { dataUV: any, maskUV: any, valid: any }) => {
+    const cellUV = uv.mul(u.displacementResolution).floor().add(0.5).div(u.displacementResolution).toVar();
+    const { dataUV, maskUV, valid } = toDataUV(cellUV);
+    const { localCoord, textureIdx } = h.getLocalCoord(dataUV);
+    const { strength, isNan } = sampleBlockStrength(localCoord, textureIdx);
+    const visible = h.inUnitSquare(uv).and(valid).and(isNan.not()).and(h.maskOut(maskUV).not())
+        .and(strength.greaterThanEqual(u.threshold.x)).and(strength.lessThanEqual(u.threshold.y));
+    return select(visible, strength.sub(u.displaceZero).mul(u.displacement).mul(BLOCK_HEIGHT), float(0));
+}
+
 export const instanceColor = Fn(([strengths] : [any])=>{
    if (u.bivariate.value){
         const biCol = h.colorMixer( strengths.x, strengths.y ).toVar();

@@ -6,7 +6,8 @@ import {
 import * as THREE from 'three/webgpu';
 import * as h from './utils/commonHelpers';
 import * as u from './utils/uniforms';
-import { instanceColor, instanceUV, orientBlock, sampleBlockStrength } from './utils/blockHelpers';
+import { blockHeight, instanceColor, instanceUV, orientBlock, sampleBlockStrength } from './utils/blockHelpers';
+import { lit, marchShadow, meshNDotL } from './utils/lighting';
 
 const giveLonLat = Fn(([inUV] : [any])=>{
     const longitude = inUV.x.mul( u.lonBounds.y.sub( u.lonBounds.x ) ).add( u.lonBounds.x );
@@ -76,6 +77,11 @@ export function createSphereBlocksMaterial(){
         If(u.useBorderTexture, () => { hit.assign(h.isBorder(h.giveMaskUV(positionWorld))); });
         return hit;
     })();
-    material.colorNode = select(borderHit, vec4(u.borderColor, 1), instanceColor(colorIn));
+    const visibility = marchShadow(p => p.length().lessThan(blockHeight(h.giveUV(p).toVar(), cellUV => ({
+        dataUV: select(u.reproject, texture(u.remapTexture, h.realCoords(cellUV)).rg, cellUV),
+        maskUV: lonLatToMaskUV(giveLonLat(cellUV)).toVar(),
+        valid: bool(true),
+    })).add(1)));
+    material.colorNode = lit(select(borderHit, vec4(u.borderColor, 1), instanceColor(colorIn)), meshNDotL(), visibility);
     return material;
 }

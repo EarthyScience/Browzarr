@@ -13,11 +13,12 @@ export function uniformUpdater(){
     const {cScale, cOffset, nanTransparency, nanColor, fillValue, maskValue, valueRange,
         useBorderTexture, borderColor, borderWidth, is360Deg, showBorders, interpPixels, colorScale,
         xRange, yRange, zRange, quality, displacement, offsetNegatives, scalePoints,
-        pointSize, scaleIntensity, timeScale, plotType} = usePlotStore(useShallow(s => ({
+        pointSize, scaleIntensity, timeScale, plotType, useLighting, useShadows, sunAzimuth, sunElevation} = usePlotStore(useShallow(s => ({
             cScale: s.cScale, cOffset: s.cOffset, nanTransparency: s.nanTransparency, nanColor: s.nanColor, fillValue: s.fillValue, maskValue: s.maskValue, valueRange: s.valueRange,
             useBorderTexture: s.useBorderTexture, borderColor: s.borderColor, borderWidth: s.borderWidth, is360Deg: s.is360Deg, showBorders: s.showBorders, interpPixels: s.interpPixels, colorScale: s.colorScale,
             xRange: s.xRange, yRange: s.yRange, zRange: s.zRange, quality: s.quality, displacement: s.displacement, offsetNegatives: s.offsetNegatives, scalePoints: s.scalePoints,
-            pointSize: s.pointSize, scaleIntensity: s.scaleIntensity, timeScale: s.timeScale, plotType: s.plotType
+            pointSize: s.pointSize, scaleIntensity: s.scaleIntensity, timeScale: s.timeScale, plotType: s.plotType,
+            useLighting: s.useLighting, useShadows: s.useShadows, sunAzimuth: s.sunAzimuth, sunElevation: s.sunElevation
         })))
     const { useF16Textures, bivariate, textureArrayDepths, remapTexture, isWebGPU, 
         flipY, remapBorders, isFlat, shape, dataShape, mainTextures} = useGlobalStore(useShallow(s => ({
@@ -125,6 +126,13 @@ export function uniformUpdater(){
         u.rescaleValues.value = Boolean(colorScale)
     },[colorScale])
 
+    // --- LIGHTING --- //
+    useEffect(()=>{
+        u.useLighting.value = useLighting;
+        u.useShadows.value = useShadows;
+        u.sunDir.value.setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - sunElevation), THREE.MathUtils.degToRad(sunAzimuth));
+        invalidate();
+    },[useLighting, useShadows, sunAzimuth, sunElevation])
     // --- VOLUME UNIFORMS ---//
     useEffect(()=>{
         if (plotType == 'point-cloud') {

@@ -75,6 +75,11 @@ export const trim = uniform(bool(false));
 export const borderYScale = uniform(float(1)); // for pointcloud
 export const shape = uniform(vec3())
 
+// --- LIGHTING --- //
+export const useLighting = uniform(bool(false));
+export const useShadows = uniform(bool(true));
+export const sunDir = uniform(vec3(0, 1, 0)); // World space, unit length
+
 // --- VOLUME UNIFORMS --- //
 export const volumeScale = uniform(vec3());
 export const steps = uniform(int());

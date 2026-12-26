@@ -6,7 +6,8 @@ import {
 import * as THREE from 'three/webgpu';
 import * as h from './utils/commonHelpers';
 import * as u from './utils/uniforms';
-import { instanceColor, instanceUV, orientBlock, sampleBlockStrength } from './utils/blockHelpers';
+import { blockHeight, instanceColor, instanceUV, orientBlock, sampleBlockStrength } from './utils/blockHelpers';
+import { lit, marchShadow, meshNDotL } from './utils/lighting';
 
 const getUVs = Fn(([thisUV, isValid] : [any, any]) =>{
     const instanceUV = thisUV.toVar();
@@ -57,7 +58,13 @@ export function createFlatBlocksMaterial(count: number){
     // fragment stage
      const vertMask = h.reprojectUV(vertUV)
     const borderHit = h.isBorder(vertMask.rg);
-    material.colorNode = select(borderHit, u.borderColor, instanceColor(colorIn));
+    const visibility = marchShadow(p => p.z.lessThan(blockHeight(p.xy.div(gridExtent).add(0.5).toVar(), cellUV => {
+        const dataUV = cellUV.toVar();
+        const maskUV = cellUV.toVar();
+        const valid = h.reprojector(dataUV, maskUV).toVar();
+        return { dataUV, maskUV, valid };
+    })));
+    material.colorNode = lit(select(borderHit, vec4(u.borderColor, 1), instanceColor(colorIn)), meshNDotL(), visibility);
     material.side = THREE.DoubleSide;
     return material
 }

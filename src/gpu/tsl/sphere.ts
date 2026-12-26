@@ -1,20 +1,10 @@
 import * as u from './utils/uniforms'
 import * as h from './utils/commonHelpers';
 import * as THREE from 'three/webgpu'
-import { Fn, normalize, asin, atan, PI, mul, mod, vec2, vec4, If, float,
-    fract, select, all, cos, positionGeometry, greaterThanEqual, lessThanEqual,
+import { Fn, normalize, vec4, If, float,
+    fract, select, cos, positionGeometry,
     texture} from 'three/tsl';
-
-const giveUV = Fn(( [position] : [any]) => {
-    const n = normalize( position );
-	const latitude = asin( n.y ).toVar();
-	const longitude = atan( n.z, n.x ).negate().toVar();
-	latitude.assign( latitude.sub( u.latBounds.x ).div( u.latBounds.y.sub( u.latBounds.x ) ) );
-	const span = u.lonBounds.y.sub( u.lonBounds.x );
-	longitude.assign( mod( longitude.sub( u.lonBounds.x ), mul( 2.0, PI ) ) );
-	longitude.assign( longitude.div( span ) );
-	return vec2( longitude, latitude );
-})
+import { lit, meshNDotL } from './utils/lighting';
 
 const maskAndBorder = Fn( () => {
     const result = vec4( 0, 0, 0, - 1 ).toVar( 'maskResult' );
@@ -44,13 +34,11 @@ const maskAndBorder = Fn( () => {
     return result;
 });
 
-const inUnitSquare = (coord: any) => all( greaterThanEqual( coord, vec2( 0.0 ) ) ).and( all( lessThanEqual( coord, vec2( 1.0 ) ) ) );
-
 const sphereColor = Fn( () => {
     const Color = vec4( 1,0,0,1 ).toVar( 'Color' );
     const aPosition = positionGeometry.toVar('aPosition');
-    const sampleCoord = giveUV(aPosition).toVar('sampleCoord');
-    If( inUnitSquare( sampleCoord ), () => {
+    const sampleCoord = h.giveUV(aPosition).toVar('sampleCoord');
+    If( h.inUnitSquare( sampleCoord ), () => {
         If(u.reproject, ()=>{
             sampleCoord.xy.assign(texture(u.remapTexture, h.realCoords(sampleCoord.xy)))
         })
@@ -63,9 +51,9 @@ const sphereColor = Fn( () => {
 })
 
 const sphereVertex = Fn(() =>{
-    const sampleCoord = giveUV( positionGeometry ).toVar("sampleCoord");
+    const sampleCoord = h.giveUV( positionGeometry ).toVar("sampleCoord");
     const newPosition = positionGeometry.toVar('newPosition');
-    If( inUnitSquare( sampleCoord ), () => {
+    If( h.inUnitSquare( sampleCoord ), () => {
         const normal = normalize( positionGeometry );
         const {localCoord, textureIdx} = h.getLocalCoord(sampleCoord.xy)
         const dispStrength = float( 0 ).toVar( 'dispStrength' );
@@ -85,6 +73,6 @@ export function createSphereMaterial(){
     const material = new THREE.NodeMaterial();
     material.transparent = true;
     material.positionNode = sphereVertex();
-    material.colorNode = Fn( () => h.overlayOr( maskAndBorder().toVar( 'early' ), () => sphereColor() ) )();
+    material.colorNode = lit( Fn( () => h.overlayOr( maskAndBorder().toVar( 'early' ), () => sphereColor() ) )(), meshNDotL() );
     return material
 }

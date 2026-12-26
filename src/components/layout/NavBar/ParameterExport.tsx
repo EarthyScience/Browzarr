@@ -84,6 +84,10 @@ const plotValues = [
     'borderWidth',
     'cameraPosition',
     'is360Deg',
+    'useLighting',
+    'useShadows',
+    'sunAzimuth',
+    'sunElevation',
 ]
 
 const zarrValues = [
