@@ -17,6 +17,7 @@ import { HiAdjustmentsHorizontal } from "react-icons/hi2";
 import { resetProjection } from '@/gpu/textures/ProjectionTexture';
 import {AxisCropper} from '@/components/elements/AxisCropper';
 import { Masker } from '@/components/elements/Masker';
+import { ShadingOptions } from '@/components/elements/ShadingOptions';
 import { useColormapStore } from '@/stores/ColormapStore';
 import { useValueScales } from '@/hooks';
 import { PanelButton, usePanelSide } from './PanelButton';
@@ -332,7 +333,6 @@ const SpatialExtent = () => {
 
 const GlobalOptions = () => {
     const {valueRange, showBorders, borderWidth, borderColor, nanColor, nanTransparency, plotType, interpPixels, useBorderTexture, cScale, cOffset,
-        useLighting, useShadows, sunAzimuth, sunElevation,
         setValueRange, setShowBorders, setBorderColor, setNanColor, setNanTransparency, setInterpPixels} = usePlotStore(useShallow(s => s))
     const {analysisMode, analysisDim:axis} = useAnalysisStore(useShallow(s => s))
     const borderCompatible = useGlobalStore(s => s.borderCompatible)
@@ -379,22 +379,9 @@ const GlobalOptions = () => {
                     <SwitchField id='interpolate-pixels' label='Interpolate pixels' checked={interpPixels} onChange={setInterpPixels} />
                 </>
             }
-            <SwitchField
-                id='use-lighting'
-                label='Sun shading'
-                help='Shades blocks, spheres, and opaque DDA volumes. Shaded colors no longer match the colorbar exactly.'
-                checked={useLighting}
-                onChange={v => usePlotStore.setState({useLighting: v})}
-            />
-            <Hider show={useLighting}>
-                <Group>
-                    <SwitchField id='use-shadows' label='Shadows' help='Blocks and volumes only. Reduces performance' checked={useShadows} onChange={v => usePlotStore.setState({useShadows: v})} />
-                    <SliderField label='Sun azimuth' min={-180} max={180} step={5} value={sunAzimuth} onChange={v => usePlotStore.setState({sunAzimuth: v})} />
-                    <SliderField label='Sun elevation' min={-90} max={90} step={5} value={sunElevation} onChange={v => usePlotStore.setState({sunElevation: v})} />
-                </Group>
-            </Hider>
             <Masker/>
             <Reprojection />
+            <ShadingOptions />
             <SwitchField
                 id='show-borders'
                 label='Show borders'

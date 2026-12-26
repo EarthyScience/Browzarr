@@ -67,6 +67,9 @@ type PlotState ={
   useShadows: boolean;
   sunAzimuth: number; // Degrees, 0 is +z and 90 is +x
   sunElevation: number;
+  worldColor: string; // Ambient light
+  cameraAsSun: boolean;
+  showSunHelper: boolean;
 
   setQuality: (quality: number) => void;
   setTimeScale: (timeScale : number) =>void;
@@ -185,6 +188,9 @@ export const usePlotStore = create<PlotState>((set, get) => ({
   useShadows: true,
   sunAzimuth: -15,
   sunElevation: 45,
+  worldColor: "#595959",
+  cameraAsSun: false,
+  showSunHelper: false,
 
   setVTransferRange: (vTransferRange) => set({ vTransferRange }),
   setVTransferScale: (vTransferScale) => set({ vTransferScale }),

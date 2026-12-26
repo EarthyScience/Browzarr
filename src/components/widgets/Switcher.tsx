@@ -1,9 +1,10 @@
 import React from 'react'
 
-export const Switcher = ({leftText, rightText, state, onClick, className} : {leftText: string, rightText: string, state: boolean, onClick: () => void, className?: string}) => {
+export const Switcher = ({leftText, rightText, state, onClick, className, ...props} : {leftText: string, rightText: string, state: boolean, onClick: () => void, className?: string} & Omit<React.ComponentProps<'div'>, 'onClick'>) => {
 
   return (
-    <div 
+    <div
+        {...props} // Lets wrappers like QuickTip attach their handlers and ref
         className={`${className} relative w-full text-center h-8 bg-primary rounded-full cursor-pointer mb-2 flex items-center justify-between px-4`}
         onClick={onClick}  
     >

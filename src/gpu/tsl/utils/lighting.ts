@@ -1,25 +1,28 @@
 import {
-    Break, cameraViewMatrix, cross, dot, float, Fn, If, Loop, max,
-    modelWorldMatrixInverse, positionLocal, positionView, positionViewDirection, select, vec4
+    Break, cameraViewMatrix, cameraWorldMatrix, cross, dot, float, Fn, If, Loop, max, mix,
+    modelWorldMatrixInverse, positionLocal, positionView, positionViewDirection, select, vec3, vec4
 } from 'three/tsl';
 import * as u from './uniforms';
 
-const AMBIENT = 0.35;
 const SHADOW_STEPS = 32;
 
+// World space direction to the sun. The camera looks down its own -z, so +z points back at the viewer
+const sunWorld = () => select(u.cameraAsSun, cameraWorldMatrix.mul(vec4(0, 0, 1, 0)).xyz, u.sunDir);
+
 // Sun direction in the mesh's local space, where shadow rays are marched
-export const sunLocal = () => modelWorldMatrixInverse.mul(vec4(u.sunDir, 0)).xyz;
+export const sunLocal = () => modelWorldMatrixInverse.mul(vec4(sunWorld(), 0)).xyz;
 
 export const lit = (color: any, nDotL: any, visibility: any = float(1)) => {
-    const shade = max(nDotL, 0).mul(visibility).mul(1 - AMBIENT).add(AMBIENT);
-    return vec4(color.rgb.mul(select(u.useLighting, shade, float(1))), color.a);
+    const direct = max(nDotL, 0).mul(visibility);
+    const shade = mix(vec3(u.worldColor), vec3(1), direct); // Fully lit surfaces keep their colormap color
+    return vec4(color.rgb.mul(select(u.useLighting, shade, vec3(1))), color.a);
 };
 
 // N.L from the rendered surface itself, so it stays correct after displacement
 export const meshNDotL = () => {
     const normal = cross(positionView.dFdx(), positionView.dFdy()).normalize().toVar();
     const facing = select(dot(normal, positionViewDirection).lessThan(0), float(-1), float(1));
-    return dot(normal, cameraViewMatrix.mul(vec4(u.sunDir, 0)).xyz).mul(facing);
+    return dot(normal, cameraViewMatrix.mul(vec4(sunWorld(), 0)).xyz).mul(facing);
 };
 
 // 0 when the data blocks the way to the sun, else 1. isBelow tells whether a local position is under the data surface
