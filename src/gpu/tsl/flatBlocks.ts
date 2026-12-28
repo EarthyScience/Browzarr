@@ -1,5 +1,5 @@
 import {
-    bool, float, Fn,
+    bool, float, Fn, max, min, positionLocal,
     select,
     varying, vec2, vec3, vec4
 } from 'three/tsl';
@@ -53,12 +53,23 @@ export function createFlatBlocksMaterial(count: number){
      const vertMask = h.reprojectUV(vertUV)
     const borderHit = h.isBorder(vertMask.rg);
     const nDotL = meshNDotL();
-    const visibility = marchShadow(nDotL, p => p.z.lessThan(blockHeight(p.xy.div(gridExtent).add(0.5).toVar(), cellUV => {
+    const heightAt = (p: any) => blockHeight(p.xy.div(gridExtent).add(0.5).toVar(), cellUV => {
         const dataUV = cellUV.toVar();
         const maskUV = cellUV.toVar();
         const valid = h.reprojector(dataUV, maskUV).toVar();
         return { dataUV, maskUV, valid };
-    })));
+    }).toVar();
+    // Blocks only fill the space between z = 0 and their height, so light can come from behind
+    const isInside = (p: any) => {
+        const blockZ = heightAt(p);
+        return p.z.greaterThan(min(blockZ, 0)).and(p.z.lessThan(max(blockZ, 0)));
+    };
+    // Every block touches z = 0
+    const crossesBase = (dir: any) => {
+        const t = positionLocal.z.negate().div(dir.z).toVar();
+        return t.greaterThan(1e-4).and(heightAt(positionLocal.add(dir.mul(t)).toVar()).notEqual(0));
+    };
+    const visibility = marchShadow(nDotL, isInside, crossesBase);
     material.colorNode = lit(select(borderHit, vec4(u.borderColor, 1), instanceColor(colorIn)), nDotL, visibility);
     material.side = THREE.DoubleSide;
     return material

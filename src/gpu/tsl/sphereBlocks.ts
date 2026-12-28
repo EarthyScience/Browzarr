@@ -1,7 +1,7 @@
 import {
-    bool, cos, cross, Fn, fract, If,
+    any, bool, cos, cross, Fn, fract, greaterThan, If,
     normalize, positionWorld, select, sin, texture,
-    vec2, vec3, vec4
+    varying, vec2, vec3, vec4
 } from 'three/tsl';
 import * as THREE from 'three/webgpu';
 import * as h from './utils/commonHelpers';
@@ -71,10 +71,13 @@ export function createSphereBlocksMaterial(){
         return hit;
     })();
     const nDotL = meshNDotL();
+    // Cells widen with height but blocks don't, so a block's own sides sit inside its cell. Skip that cell or it shadows itself
+    const ownUV = varying(thisUV);
+    const isOtherCell = (cellUV: any) => any(greaterThan(cellUV.sub(ownUV).abs().mul(u.displacementResolution), vec2(0.5)));
     const visibility = marchShadow(nDotL, p => p.length().lessThan(blockHeight(h.giveUV(p).toVar(), cellUV => ({
         dataUV: select(u.reproject, texture(u.remapTexture, h.realCoords(cellUV)).rg, cellUV),
         maskUV: lonLatToMaskUV(giveLonLat(cellUV)).toVar(),
-        valid: bool(true),
+        valid: isOtherCell(cellUV),
     })).add(1)));
     material.colorNode = lit(select(borderHit, vec4(u.borderColor, 1), instanceColor(colorIn)), nDotL, visibility);
     return material;

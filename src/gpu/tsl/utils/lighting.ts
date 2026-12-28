@@ -31,13 +31,16 @@ export const meshNDotL = () => {
     return dot(normal, toSun).mul(facing);
 };
 
-export const marchShadow = (nDotL: any, isBelow: (p: any) => any) => Fn(() => {
+// crossesBase is an exact test along the whole ray, for thin data the steps could jump over
+export const marchShadow = (nDotL: any, isInside: (p: any) => any, crossesBase?: (dir: any) => any) => Fn(() => {
     const visibility = float(1).toVar();
     If(u.useLighting.and(castsShadows()).and(nDotL.greaterThan(0)), () => { // Faces turned away from the sun are already dark
         const dir = sunLocal().toVar();
+        if (crossesBase) If(crossesBase(dir), () => { visibility.assign(0); });
         Loop(SHADOW_STEPS, ({ i }: { i: any }) => {
+            If(visibility.equal(0), () => { Break(); });
             const t = float(i).add(1).div(SHADOW_STEPS); // Squared below, so steps are densest near the surface
-            If(isBelow(positionLocal.add(dir.mul(t.mul(t))).toVar()), () => {
+            If(isInside(positionLocal.add(dir.mul(t.mul(t))).toVar()), () => {
                 visibility.assign(0);
                 Break();
             });
