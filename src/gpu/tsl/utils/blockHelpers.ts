@@ -59,7 +59,6 @@ export const orientBlock = ({ base, axes, size, heightFactor }: { base: any, axe
     return { position, offset };
 }
 
-// Center UV of this instance's cell in the displacement grid
 export const instanceUV = Fn(() => {
     const resolution = u.displacementResolution;
     const px = instanceIndex.mod(resolution.x);
@@ -70,7 +69,6 @@ export const instanceUV = Fn(() => {
     ).div(resolution)
 })
 
-// Sample for a block. hidden covers NaNs and values outside the threshold. colorIn is what the fragment stage receives: vec2(first, second), unswapped for bivariate
 export const sampleBlock = (uv: any) => {
     const { localCoord, textureIdx } = h.getLocalCoord(uv);
     const block = (strength: any, isNan: any, colorIn: any) => ({
@@ -88,7 +86,7 @@ export const sampleBlock = (uv: any) => {
     return block(strength, h.isNanVal(rescaled), vec2(varying(strength, 'vStrength'), float(0)));
 }
 
-// Fragment-stage block height at any UV, for shadows. Hidden blocks have no height. toDataUV fills in dataUV and maskUV, and returns validity
+// Fragment-stage block height for shadows. Hidden blocks have no height.
 export const blockHeight = (uv: any, toDataUV: (cellUV: any) => { dataUV: any, maskUV: any, valid: any }) => {
     const cellUV = uv.mul(u.displacementResolution).floor().add(0.5).div(u.displacementResolution).toVar();
     const { dataUV, maskUV, valid } = toDataUV(cellUV);

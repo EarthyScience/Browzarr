@@ -104,7 +104,6 @@ export const SliderField = ({label, help, action, value, onChange, min, max, ste
     </div>
 )
 
-// Filled when on. Shows On/Off unless given its own label
 export const ToggleButton = ({id, label, checked, onChange, disabled, ...props} : {
     id?: string,
     label?: string,
