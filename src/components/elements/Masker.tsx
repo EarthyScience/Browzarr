@@ -7,6 +7,7 @@ import { useShallow } from 'zustand/shallow'
 import { useGlobalStore } from '@/stores/GlobalStore'
 import { useIsMobile, useValueScales } from '@/hooks'
 import { ChevronLeft } from 'lucide-react'
+import { TbLayersSubtract } from 'react-icons/tb'
 export const Masker = () => {
     const {fillValue, setFillValue} = usePlotStore(useShallow(s => ({
         fillValue: s.fillValue, setFillValue: s.setFillValue
@@ -22,14 +23,16 @@ export const Masker = () => {
     return (
         <Popover open={showMasks} onOpenChange={setShowMasks}>
             <PopoverTrigger asChild>
-                <div className='flex items-center justify-between my-2'>
+                <div className='flex items-center justify-between'>
 			<ChevronLeft className={`h-4 w-4 transition-transform duration-200 ${
 				showMasks ? '' : 'rotate-180'} z-5`} />
 			<Button
 				variant='secondary'
-				className="flex items-center flex-grow justify-center gap-2 my-[-10px] p-1 h-auto border-solid border-gray border-[1px]"
+				className="flex items-center flex-grow p-1 px-4 h-10 border-solid border-gray border-[1px]"
+				contentClassName="w-full justify-between"
 			>
 				Masking
+				<TbLayersSubtract strokeWidth={1} className="size-6 mx-1" />
 			</Button>
 			</div>
             </PopoverTrigger>

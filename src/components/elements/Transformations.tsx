@@ -5,6 +5,7 @@ import { FaArrowRotateRight } from 'react-icons/fa6';
 import { IoMdSwap } from 'react-icons/io';
 import { Mirror } from '../widgets/Icons';
 import { ChevronLeft } from 'lucide-react';
+import { TbRotate3D } from 'react-icons/tb';
 import { useIsMobile, usePlotTransform } from '@/hooks';
 import { AXIS_COLORS, IDENTITY_ORIENTATION, mirror, quarterTurn, type Orientation } from '@/lib/plotTransform';
 import { usePlotStore } from '@/stores/PlotStore';
@@ -76,14 +77,16 @@ export const Transformations = () => {
     return (
         <Popover open={showTransform} onOpenChange={setShowTransform}>
             <PopoverTrigger asChild>
-                <div className='flex items-center justify-between mb-2'>
+                <div className='flex items-center justify-between'>
                 <ChevronLeft className={`h-4 w-4 transition-transform duration-200 ${
                     showTransform ? '' : 'rotate-180'} z-5`} />
                 <Button
                     variant='secondary'
-                    className="flex items-center flex-grow justify-center gap-2 p-1 h-auto border-solid border-gray border-[1px]"
+                    className="flex items-center flex-grow p-1 px-4 h-10 border-solid border-gray border-[1px]"
+                    contentClassName="w-full justify-between"
                 >
                     Transformation
+                    <TbRotate3D strokeWidth={1} className="size-6 mx-1" />
                 </Button>
                 </div>
             </PopoverTrigger>

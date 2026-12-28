@@ -379,9 +379,9 @@ const GlobalOptions = () => {
                     <SwitchField id='interpolate-pixels' label='Interpolate pixels' checked={interpPixels} onChange={setInterpPixels} />
                 </>
             }
+            <Reprojection />
             <Masker/>
             {plotType !== 'sphere' && <Transformations />}
-            <Reprojection />
             <ShadingOptions />
             <SwitchField
                 id='show-borders'
