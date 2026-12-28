@@ -17,8 +17,8 @@ export const sunLocal = (toViewer: any = viewerLocal()) => select(u.cameraAsSun,
 export const castsShadows = () => u.useShadows.and(u.cameraAsSun.not());
 
 export const lit = (color: any, nDotL: any, visibility: any = float(1)) => {
-    const direct = max(nDotL, 0).mul(visibility);
-    const shade = mix(vec3(u.worldColor), vec3(1), direct); // Fully lit surfaces keep their colormap color
+    const direct = max(nDotL, 0).mul(visibility).mul(u.sunStrength);
+    const shade = mix(vec3(u.worldColor), vec3(1), direct); // Fully lit surfaces keep their colormap color at strength 1, and go brighter above it
     return vec4(color.rgb.mul(select(u.useLighting, shade, vec3(1))), color.a);
 };
 

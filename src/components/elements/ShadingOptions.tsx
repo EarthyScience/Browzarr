@@ -3,7 +3,7 @@ import { ChevronLeft } from 'lucide-react'
 import { useShallow } from 'zustand/shallow'
 import { Button, Hider, QuickTip, Slider, Switcher } from '@/components/ui'
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover'
-import { ColorField, Group, SwitchField, ToggleButton } from '@/components/widgets/SettingFields'
+import { ColorField, Group, SliderField, SwitchField, ToggleButton } from '@/components/widgets/SettingFields'
 import { DialSlider } from '@/components/widgets/DialSlider'
 import { useIsMobile } from '@/hooks'
 import { usePlotStore } from '@/stores/PlotStore'
@@ -11,9 +11,9 @@ import { usePlotStore } from '@/stores/PlotStore'
 export const ShadingOptions = () => {
     const [showOpts, setShowOpts] = useState(false)
     const popoverSide = useIsMobile() ? 'top' : 'left'
-    const {useLighting, useShadows, cameraAsSun, showSunHelper, sunAzimuth, sunElevation, worldColor} = usePlotStore(useShallow(s => ({
+    const {useLighting, useShadows, cameraAsSun, showSunHelper, sunAzimuth, sunElevation, sunStrength, worldColor} = usePlotStore(useShallow(s => ({
         useLighting: s.useLighting, useShadows: s.useShadows, cameraAsSun: s.cameraAsSun, showSunHelper: s.showSunHelper,
-        sunAzimuth: s.sunAzimuth, sunElevation: s.sunElevation, worldColor: s.worldColor
+        sunAzimuth: s.sunAzimuth, sunElevation: s.sunElevation, sunStrength: s.sunStrength, worldColor: s.worldColor
     })))
 
     return (
@@ -82,6 +82,14 @@ export const ShadingOptions = () => {
                                     <ToggleButton label='Sun helper' checked={showSunHelper} onChange={v => usePlotStore.setState({showSunHelper: v})} disabled={cameraAsSun} />
                                 </QuickTip>
                             </div>
+                            <SliderField
+                                label='Sun strength'
+                                help='Brightness of the light, from the sun or the camera. Above 1, lit colors get brighter than the colorbar.'
+                                min={0} max={3} step={0.05}
+                                value={sunStrength}
+                                onChange={v => usePlotStore.setState({sunStrength: v})}
+                                action={<span className='text-sm tabular-nums'>{sunStrength.toFixed(2)}</span>}
+                            />
                             <ColorField
                                 label='World color'
                                 defaultValue={worldColor}

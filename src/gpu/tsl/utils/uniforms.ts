@@ -79,6 +79,7 @@ export const shape = uniform(vec3())
 export const useLighting = uniform(bool(false));
 export const useShadows = uniform(bool(true));
 export const sunDir = uniform(vec3(0, 1, 0)); // World space, unit length
+export const sunStrength = uniform(float(1)); // 1 lights surfaces facing the sun to their colormap color
 export const cameraAsSun = uniform(bool(false));
 export const worldColor = uniform( color() ); // Ambient light
 export const sphereEpsilon = uniform(float(0.1)); // Angle of one sphere triangle edge, in radians

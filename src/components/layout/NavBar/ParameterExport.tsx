@@ -88,6 +88,7 @@ const plotValues = [
     'useShadows',
     'sunAzimuth',
     'sunElevation',
+    'sunStrength',
     'worldColor',
     'cameraAsSun',
 ]

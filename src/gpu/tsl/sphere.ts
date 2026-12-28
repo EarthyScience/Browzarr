@@ -1,7 +1,7 @@
 import * as u from './utils/uniforms'
 import * as h from './utils/commonHelpers';
 import * as THREE from 'three/webgpu'
-import { abs, cross, dot, Fn, normalize, vec3, vec4, If, float,
+import { abs, bool, clamp, cross, dot, Fn, normalize, vec3, vec4, If, float,
     fract, select, cos, positionGeometry,
     texture, varyingProperty} from 'three/tsl';
 import { lit, sunLocal } from './utils/lighting';
@@ -34,17 +34,21 @@ const maskAndBorder = Fn( () => {
     return result;
 });
 
+// Where the data for a sphere position is stored. Shared by color and displacement so they read the same place. Must be called inside an Fn
+const locateData = (position: any) => {
+    const sampleCoord = h.giveUV( position ).toVar();
+    const inBounds = h.inUnitSquare( sampleCoord ).toVar(); // Checked before the remap replaces the UV
+    If( u.reproject, () => {
+        sampleCoord.assign( texture( u.remapTexture, h.realCoords( sampleCoord ) ).rg );
+    });
+    return { inBounds, ...h.getLocalCoord( sampleCoord ) };
+}
+
 const sphereColor = Fn( () => {
     const Color = vec4( 1,0,0,1 ).toVar( 'Color' );
     const aPosition = positionGeometry.toVar('aPosition');
-    const sampleCoord = h.giveUV(aPosition).toVar('sampleCoord');
-    If( h.inUnitSquare( sampleCoord ), () => {
-        If(u.reproject, ()=>{
-            sampleCoord.xy.assign(texture(u.remapTexture, h.realCoords(sampleCoord.xy)))
-        })
-        const {localCoord, textureIdx} = h.getLocalCoord(sampleCoord)
-        // Scale up
-        localCoord.assign( fract( localCoord ) );
+    const {inBounds, localCoord, textureIdx} = locateData( aPosition );
+    If( inBounds, () => {
         Color.assign( h.sampleSurfaceColor(localCoord, textureIdx).color );
     }).Else(() => {Color.assign( vec4( u.nanColor, u.nanAlpha ) )});
     return Color
@@ -52,17 +56,22 @@ const sphereColor = Fn( () => {
 
 // Displaced position of a point on the unit sphere
 const displaced = Fn(([normal] : [any]) =>{
-    const sampleCoord = h.giveUV( normal ).toVar();
+    const {inBounds, localCoord, textureIdx} = locateData( normal );
     const newPosition = normal.toVar();
-    If( h.inUnitSquare( sampleCoord ), () => {
-        const {localCoord, textureIdx} = h.getLocalCoord(sampleCoord.xy)
+    If( inBounds, () => {
         const dispStrength = float( 0 ).toVar();
+        const isNan = bool( false ).toVar();
+        // Same scaling and NaN rules as the color
         If( u.bivariate, () => {
-            dispStrength.assign( h.sample2ToOrder( localCoord, textureIdx, u.bivariateSelection ).r );
+            const bivar = h.sample2ToOrder( localCoord, textureIdx, u.bivariateSelection ).toVar();
+            dispStrength.assign( bivar.r );
+            isNan.assign( h.isNanVal( bivar.r ).or( h.isNanVal( bivar.g ) ) );
         } ).Else( () => {
-            dispStrength.assign( h.sample1( localCoord, textureIdx ) );
+            dispStrength.assign( h.rescaler( h.sample1( localCoord, textureIdx ) ) );
+            isNan.assign( h.isNanVal( dispStrength ) );
+            dispStrength.assign( clamp( dispStrength.mul( u.cScale ).add( u.cOffset ), 0.0, 0.995 ) );
         } );
-        If( h.isNanVal( dispStrength ).not(), () => {
+        If( isNan.not(), () => {
             newPosition.addAssign( normal.mul( dispStrength.sub( u.displaceZero ) ).mul( u.displacement ) );
         } )
     })

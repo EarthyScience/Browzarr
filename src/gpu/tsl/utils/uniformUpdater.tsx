@@ -14,12 +14,12 @@ export function uniformUpdater(){
     const {cScale, cOffset, nanTransparency, nanColor, fillValue, maskValue, valueRange,
         useBorderTexture, borderColor, borderWidth, is360Deg, showBorders, interpPixels, colorScale,
         xRange, yRange, zRange, quality, displacement, offsetNegatives, scalePoints,
-        pointSize, scaleIntensity, timeScale, plotType, useLighting, useShadows, sunAzimuth, sunElevation, worldColor, cameraAsSun, sphereResolution} = usePlotStore(useShallow(s => ({
+        pointSize, scaleIntensity, timeScale, plotType, useLighting, useShadows, sunAzimuth, sunElevation, sunStrength, worldColor, cameraAsSun, sphereResolution} = usePlotStore(useShallow(s => ({
             cScale: s.cScale, cOffset: s.cOffset, nanTransparency: s.nanTransparency, nanColor: s.nanColor, fillValue: s.fillValue, maskValue: s.maskValue, valueRange: s.valueRange,
             useBorderTexture: s.useBorderTexture, borderColor: s.borderColor, borderWidth: s.borderWidth, is360Deg: s.is360Deg, showBorders: s.showBorders, interpPixels: s.interpPixels, colorScale: s.colorScale,
             xRange: s.xRange, yRange: s.yRange, zRange: s.zRange, quality: s.quality, displacement: s.displacement, offsetNegatives: s.offsetNegatives, scalePoints: s.scalePoints,
             pointSize: s.pointSize, scaleIntensity: s.scaleIntensity, timeScale: s.timeScale, plotType: s.plotType,
-            useLighting: s.useLighting, useShadows: s.useShadows, sunAzimuth: s.sunAzimuth, sunElevation: s.sunElevation, worldColor: s.worldColor, cameraAsSun: s.cameraAsSun,
+            useLighting: s.useLighting, useShadows: s.useShadows, sunAzimuth: s.sunAzimuth, sunElevation: s.sunElevation, sunStrength: s.sunStrength, worldColor: s.worldColor, cameraAsSun: s.cameraAsSun,
             sphereResolution: s.sphereResolution
         })))
     const { useF16Textures, bivariate, textureArrayDepths, remapTexture, isWebGPU, 
@@ -133,11 +133,12 @@ export function uniformUpdater(){
         u.useLighting.value = useLighting;
         u.useShadows.value = useShadows;
         sunVector(sunAzimuth, sunElevation, u.sunDir.value);
+        u.sunStrength.value = sunStrength;
         u.cameraAsSun.value = cameraAsSun;
         u.worldColor.value = new THREE.Color(worldColor).convertLinearToSRGB();
         u.sphereEpsilon.value = 1.1 / (sphereResolution + 1);
         invalidate();
-    },[useLighting, useShadows, sunAzimuth, sunElevation, worldColor, cameraAsSun, sphereResolution])
+    },[useLighting, useShadows, sunAzimuth, sunElevation, sunStrength, worldColor, cameraAsSun, sphereResolution])
     // --- VOLUME UNIFORMS ---//
     useEffect(()=>{
         if (plotType == 'point-cloud') {

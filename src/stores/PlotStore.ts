@@ -67,6 +67,7 @@ type PlotState ={
   useShadows: boolean;
   sunAzimuth: number; // Degrees, 0 is +z and 90 is +x
   sunElevation: number;
+  sunStrength: number;
   worldColor: string; // Ambient light
   cameraAsSun: boolean;
   showSunHelper: boolean;
@@ -188,6 +189,7 @@ export const usePlotStore = create<PlotState>((set, get) => ({
   useShadows: true,
   sunAzimuth: -15,
   sunElevation: 45,
+  sunStrength: 1,
   worldColor: "#595959",
   cameraAsSun: false,
   showSunHelper: false,
