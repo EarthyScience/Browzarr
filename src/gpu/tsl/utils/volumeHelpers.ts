@@ -9,8 +9,8 @@ import * as THREE from 'three/webgpu'
 
 // Maps a box-space position to texture/mask coords. skip is true when the point is clipped, masked or off the map.
 export const locateSample = (p: any) => {
-	const texCoord = vec3(0).toVar('texCoord');
-	const maskUV = vec2(0).toVar('maskUV');
+	const texCoord = vec3(0).toVar();
+	const maskUV = vec2(0).toVar();
     const skip = bool(false).toVar();
     const outOfBounds = p.x.greaterThan(u.flatBounds.x.negate())
         .or(p.x.lessThan(u.flatBounds.y.negate()))

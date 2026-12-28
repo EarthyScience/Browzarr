@@ -1,20 +1,10 @@
 import * as u from './utils/uniforms'
 import * as h from './utils/commonHelpers';
 import * as THREE from 'three/webgpu'
-import { Fn, normalize, asin, atan, PI, mul, mod, vec2, vec4, If, float,
-    fract, select, all, cos, positionGeometry, greaterThanEqual, lessThanEqual,
-    texture} from 'three/tsl';
-
-const giveUV = Fn(( [position] : [any]) => {
-    const n = normalize( position );
-	const latitude = asin( n.y ).toVar();
-	const longitude = atan( n.z, n.x ).negate().toVar();
-	latitude.assign( latitude.sub( u.latBounds.x ).div( u.latBounds.y.sub( u.latBounds.x ) ) );
-	const span = u.lonBounds.y.sub( u.lonBounds.x );
-	longitude.assign( mod( longitude.sub( u.lonBounds.x ), mul( 2.0, PI ) ) );
-	longitude.assign( longitude.div( span ) );
-	return vec2( longitude, latitude );
-})
+import { abs, bool, clamp, cross, dot, Fn, normalize, vec3, vec4, If, float,
+    fract, select, cos, positionGeometry,
+    texture, varyingProperty} from 'three/tsl';
+import { lit, sunLocal } from './utils/lighting';
 
 const maskAndBorder = Fn( () => {
     const result = vec4( 0, 0, 0, - 1 ).toVar( 'maskResult' );
@@ -44,47 +34,69 @@ const maskAndBorder = Fn( () => {
     return result;
 });
 
-const inUnitSquare = (coord: any) => all( greaterThanEqual( coord, vec2( 0.0 ) ) ).and( all( lessThanEqual( coord, vec2( 1.0 ) ) ) );
+const locateData = (position: any) => {
+    const sampleCoord = h.giveUV( position ).toVar();
+    const inBounds = h.inUnitSquare( sampleCoord ).toVar(); // Checked before the remap replaces the UV
+    If( u.reproject, () => {
+        sampleCoord.assign( texture( u.remapTexture, h.realCoords( sampleCoord ) ).rg );
+    });
+    return { inBounds, ...h.getLocalCoord( sampleCoord ) };
+}
 
 const sphereColor = Fn( () => {
     const Color = vec4( 1,0,0,1 ).toVar( 'Color' );
     const aPosition = positionGeometry.toVar('aPosition');
-    const sampleCoord = giveUV(aPosition).toVar('sampleCoord');
-    If( inUnitSquare( sampleCoord ), () => {
-        If(u.reproject, ()=>{
-            sampleCoord.xy.assign(texture(u.remapTexture, h.realCoords(sampleCoord.xy)))
-        })
-        const {localCoord, textureIdx} = h.getLocalCoord(sampleCoord)
-        // Scale up
-        localCoord.assign( fract( localCoord ) );
+    const {inBounds, localCoord, textureIdx} = locateData( aPosition );
+    If( inBounds, () => {
         Color.assign( h.sampleSurfaceColor(localCoord, textureIdx).color );
     }).Else(() => {Color.assign( vec4( u.nanColor, u.nanAlpha ) )});
     return Color
 })
 
-const sphereVertex = Fn(() =>{
-    const sampleCoord = giveUV( positionGeometry ).toVar("sampleCoord");
-    const newPosition = positionGeometry.toVar('newPosition');
-    If( inUnitSquare( sampleCoord ), () => {
-        const normal = normalize( positionGeometry );
-        const {localCoord, textureIdx} = h.getLocalCoord(sampleCoord.xy)
-        const dispStrength = float( 0 ).toVar( 'dispStrength' );
+const displaced = Fn(([normal] : [any]) =>{
+    const {inBounds, localCoord, textureIdx} = locateData( normal );
+    const newPosition = normal.toVar();
+    If( inBounds, () => {
+        const dispStrength = float( 0 ).toVar();
+        const isNan = bool( false ).toVar();
+        // Same scaling and NaN rules as the color
         If( u.bivariate, () => {
-            dispStrength.assign( h.sample2ToOrder( localCoord, textureIdx, u.bivariateSelection ).r );
+            const bivar = h.sample2ToOrder( localCoord, textureIdx, u.bivariateSelection ).toVar();
+            dispStrength.assign( bivar.r );
+            isNan.assign( h.isNanVal( bivar.r ).or( h.isNanVal( bivar.g ) ) );
         } ).Else( () => {
-            dispStrength.assign( h.sample1( localCoord, textureIdx ) );
+            dispStrength.assign( h.rescaler( h.sample1( localCoord, textureIdx ) ) );
+            isNan.assign( h.isNanVal( dispStrength ) );
+            dispStrength.assign( clamp( dispStrength.mul( u.cScale ).add( u.cOffset ), 0.0, 0.995 ) );
         } );
-        If( h.isNanVal( dispStrength ).not(), () => {
+        If( isNan.not(), () => {
             newPosition.addAssign( normal.mul( dispStrength.sub( u.displaceZero ) ).mul( u.displacement ) );
         } )
     })
     return newPosition;
 })
 
+const vNormal = varyingProperty( 'vec3', 'vSphereNormal' );
+
+// Also writes vNormal, the smooth normal of the displaced surface, from two neighbours about one triangle edge away
+const sphereVertex = Fn(() => {
+    const normal = normalize( positionGeometry ).toVar();
+    const position = displaced( normal ).toVar();
+    vNormal.assign( normal );
+    If( u.useLighting, () => {
+        const ref = select( abs( normal.y ).greaterThan( 0.9 ), vec3( 1, 0, 0 ), vec3( 0, 1, 0 ) ); // Never parallel to normal
+        const tangent = normalize( cross( ref, normal ) ).toVar();
+        const bitangent = cross( normal, tangent ).toVar();
+        const edge = (axis: any) => displaced( normalize( normal.add( axis.mul( u.sphereEpsilon ) ) ).toVar() ).sub( position ).toVar();
+        vNormal.assign( normalize( cross( edge( tangent ), edge( bitangent ) ) ) );
+    });
+    return position;
+})
+
 export function createSphereMaterial(){
     const material = new THREE.NodeMaterial();
     material.transparent = true;
     material.positionNode = sphereVertex();
-    material.colorNode = Fn( () => h.overlayOr( maskAndBorder().toVar( 'early' ), () => sphereColor() ) )();
+    material.colorNode = lit( Fn( () => h.overlayOr( maskAndBorder().toVar( 'early' ), () => sphereColor() ) )(), dot( normalize( vNormal ), sunLocal() ) );
     return material
 }

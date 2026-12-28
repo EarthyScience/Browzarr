@@ -1,12 +1,13 @@
 import {
-    bool, cos, cross, Fn, fract, If,
+    any, bool, cos, cross, Fn, fract, greaterThan, If,
     normalize, positionWorld, select, sin, texture,
-    vec2, vec3, vec4
+    varying, vec2, vec3, vec4
 } from 'three/tsl';
 import * as THREE from 'three/webgpu';
 import * as h from './utils/commonHelpers';
 import * as u from './utils/uniforms';
-import { instanceColor, instanceUV, orientBlock, sampleBlockStrength } from './utils/blockHelpers';
+import { blockHeight, instanceColor, instanceUV, orientBlock, sampleBlock } from './utils/blockHelpers';
+import { lit, marchShadow, meshNDotL } from './utils/lighting';
 
 const giveLonLat = Fn(([inUV] : [any])=>{
     const longitude = inUV.x.mul( u.lonBounds.y.sub( u.lonBounds.x ) ).add( u.lonBounds.x );
@@ -51,23 +52,16 @@ export function createSphereBlocksMaterial(){
     const lonlat = giveLonLat(thisUV).toVar();
     const position = givePosition(lonlat).toVar();
     const newV = select(u.reproject, texture(u.remapTexture, h.realCoords(thisUV.xy)), thisUV);
-    const instanceUVVar = newV.toVar();
-    const {localCoord, textureIdx} = h.getLocalCoord(instanceUVVar.xy)
-    const {strength, isNan, colorIn} = sampleBlockStrength(localCoord, textureIdx);
-    const heightFactor = strength.sub(u.displaceZero).mul(u.displacement);
+    const {hidden, heightFactor, colorIn} = sampleBlock(newV.toVar().xy);
     const {position: newPos} = orientBlock({
         base: position.xyz,
         axes: getAxes(position.xyz),
         size: vec2(position.w.mul(u.widthFactor), u.vertFactor),
         heightFactor,
     });
-    const clipped = strength.greaterThan(u.threshold.y)
-            .or(strength.lessThan(u.threshold.x))
-            .or(isNan)
-
     // The UV must be a variable declared before maskOut's If. Otherwise lonlat is first emitted inside that branch, and is unset when no mask is used
     const masked = Fn(() => h.maskOut(lonLatToMaskUV(lonlat).toVar()))()
-    material.positionNode = select(clipped.or(masked), vec3(0), newPos);
+    material.positionNode = select(hidden.or(masked), vec3(0), newPos);
 
     // --- Frag --- //
     // Only build the mask UV when borders are on
@@ -76,6 +70,15 @@ export function createSphereBlocksMaterial(){
         If(u.useBorderTexture, () => { hit.assign(h.isBorder(h.giveMaskUV(positionWorld))); });
         return hit;
     })();
-    material.colorNode = select(borderHit, vec4(u.borderColor, 1), instanceColor(colorIn));
+    const nDotL = meshNDotL();
+    // Cells widen with height but blocks don't, so a block's own sides sit inside its cell. Skip that cell or it shadows itself
+    const ownUV = varying(thisUV);
+    const isOtherCell = (cellUV: any) => any(greaterThan(cellUV.sub(ownUV).abs().mul(u.displacementResolution), vec2(0.5)));
+    const visibility = marchShadow(nDotL, p => p.length().lessThan(blockHeight(h.giveUV(p).toVar(), cellUV => ({
+        dataUV: select(u.reproject, texture(u.remapTexture, h.realCoords(cellUV)).rg, cellUV),
+        maskUV: lonLatToMaskUV(giveLonLat(cellUV)).toVar(),
+        valid: isOtherCell(cellUV),
+    })).add(1)));
+    material.colorNode = lit(select(borderHit, vec4(u.borderColor, 1), instanceColor(colorIn)), nDotL, visibility);
     return material;
 }

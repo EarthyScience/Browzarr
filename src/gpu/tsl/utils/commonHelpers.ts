@@ -1,5 +1,6 @@
 import {
   abs,
+  all,
   asin,
   atan,
   bool,
@@ -9,11 +10,14 @@ import {
   Fn,
   fract,
   glslFn,
+  greaterThanEqual,
   If,
   ivec2, ivec3,
+  lessThanEqual,
   max,
   min,
   mix,
+  mod,
   mul,
   normalize,
   PI,
@@ -100,6 +104,20 @@ export const realCoords = Fn(([uv]: [any]) => {
   return vec2(thisU, thisV);
 });
 
+// Sphere position -> data UV
+export const giveUV = Fn(( [position] : [any]) => {
+    const n = normalize( position );
+	const latitude = asin( n.y ).toVar();
+	const longitude = atan( n.z, n.x ).negate().toVar();
+	latitude.assign( latitude.sub( u.latBounds.x ).div( u.latBounds.y.sub( u.latBounds.x ) ) );
+	const span = u.lonBounds.y.sub( u.lonBounds.x );
+	longitude.assign( mod( longitude.sub( u.lonBounds.x ), mul( 2.0, PI ) ) );
+	longitude.assign( longitude.div( span ) );
+	return vec2( longitude, latitude );
+})
+
+export const inUnitSquare = (coord: any) => all( greaterThanEqual( coord, vec2( 0.0 ) ) ).and( all( lessThanEqual( coord, vec2( 1.0 ) ) ) );
+
 // Sphere position -> global equirectangular UV (for mask/border textures)
 export const giveMaskUV = Fn( ( [ position ] : [any] ) => {
 	const n = normalize( position );
@@ -159,10 +177,14 @@ const makeColorScale = (expr: string) => {
   `)
 };
 
+// Reused so a shader that rescales in several places declares the function once
+const colorScales: Record<string, any> = {};
+
 export const rescaler = Fn(([x]: [any]) => {
   const result = x.toVar();
   If(u.rescaleValues, () => {
-    const applyColorScale = makeColorScale(usePlotStore.getState().colorScale?? "x");
+    const expr = usePlotStore.getState().colorScale?? "x";
+    const applyColorScale = colorScales[`${u.isWebGPU.value}:${expr}`] ??= makeColorScale(expr);
     result.assign(norm(applyColorScale({ x: denorm(x) })));
   });
   return result;
