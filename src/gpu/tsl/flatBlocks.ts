@@ -6,7 +6,7 @@ import {
 import * as THREE from 'three/webgpu';
 import * as h from './utils/commonHelpers';
 import * as u from './utils/uniforms';
-import { blockHeight, instanceColor, instanceUV, orientBlock, sampleBlockStrength } from './utils/blockHelpers';
+import { blockHeight, instanceColor, instanceUV, orientBlock, sampleBlock } from './utils/blockHelpers';
 import { lit, marchShadow, meshNDotL } from './utils/lighting';
 
 const getUVs = Fn(([thisUV, isValid] : [any, any]) =>{
@@ -37,34 +37,29 @@ export function createFlatBlocksMaterial(count: number){
     const uvInfo = varying(getUVs(thisUV, isValid))
     const newV = uvInfo.xy.toVar();
     const maskUV = uvInfo.zw.toVar();
-    const {localCoord, textureIdx} = h.getLocalCoord(newV)
-    const {strength, isNan, colorIn} = sampleBlockStrength(localCoord, textureIdx);
-    const heightFactor = strength.sub(u.displaceZero).mul(u.displacement);
+    const {hidden, heightFactor, colorIn} = sampleBlock(newV);
     const {position: newPos, offset} = orientBlock({
         base: vec3(position, 0),
         axes: [vec3(1, 0, 0), vec3(0, 0, 1), vec3(0, 1, 0)],
         size: vec2(1),
         heightFactor,
     });
-    const clipped = strength.greaterThan(u.threshold.y)
-            .or(strength.lessThan(u.threshold.x))
-            .or(isValid.not())
-            .or(isNan)
     const masked = h.maskOut(maskUV)
-    material.positionNode = select(clipped.or(masked), vec3(0), newPos);
+    material.positionNode = select(hidden.or(isValid.not()).or(masked), vec3(0), newPos);
     const aspect = width.toFloat().div(height);
     const gridExtent = vec2(2, float(2).div(aspect));
     const vertUV = varying(thisUV.add(offset.div(gridExtent))).toVar();
     // fragment stage
      const vertMask = h.reprojectUV(vertUV)
     const borderHit = h.isBorder(vertMask.rg);
-    const visibility = marchShadow(p => p.z.lessThan(blockHeight(p.xy.div(gridExtent).add(0.5).toVar(), cellUV => {
+    const nDotL = meshNDotL();
+    const visibility = marchShadow(nDotL, p => p.z.lessThan(blockHeight(p.xy.div(gridExtent).add(0.5).toVar(), cellUV => {
         const dataUV = cellUV.toVar();
         const maskUV = cellUV.toVar();
         const valid = h.reprojector(dataUV, maskUV).toVar();
         return { dataUV, maskUV, valid };
     })));
-    material.colorNode = lit(select(borderHit, vec4(u.borderColor, 1), instanceColor(colorIn)), meshNDotL(), visibility);
+    material.colorNode = lit(select(borderHit, vec4(u.borderColor, 1), instanceColor(colorIn)), nDotL, visibility);
     material.side = THREE.DoubleSide;
     return material
 }

@@ -3,32 +3,10 @@ import { ChevronLeft } from 'lucide-react'
 import { useShallow } from 'zustand/shallow'
 import { Button, Hider, QuickTip, Slider, Switcher } from '@/components/ui'
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover'
-import { ColorField, Group, SwitchField } from '@/components/widgets/SettingFields'
+import { ColorField, Group, SwitchField, ToggleButton } from '@/components/widgets/SettingFields'
 import { DialSlider } from '@/components/widgets/DialSlider'
 import { useIsMobile } from '@/hooks'
 import { usePlotStore } from '@/stores/PlotStore'
-
-// Toggle carrying its own label, so two fit side by side. Filled when on
-const OptionButton = ({label, help, checked, onChange, disabled} : {
-    label: string,
-    help: string,
-    checked: boolean,
-    onChange: (val: boolean) => void,
-    disabled?: boolean,
-}) => (
-    <QuickTip message={help} side='bottom'>
-        <Button
-            size='sm'
-            variant={checked ? 'default' : 'outline'}
-            className='h-7 w-full cursor-pointer'
-            aria-pressed={checked}
-            disabled={disabled}
-            onClick={() => onChange(!checked)}
-        >
-            {label}
-        </Button>
-    </QuickTip>
-)
 
 export const ShadingOptions = () => {
     const [showOpts, setShowOpts] = useState(false)
@@ -97,19 +75,12 @@ export const ShadingOptions = () => {
                                 </div>
                             </Hider>
                             <div className='grid grid-cols-2 gap-2'>
-                                <OptionButton
-                                    label='Shadows'
-                                    help='Not supported in Raymarcher. Reduces performance'
-                                    checked={useShadows}
-                                    onChange={v => usePlotStore.setState({useShadows: v})}
-                                />
-                                <OptionButton
-                                    label='Sun helper'
-                                    help='Shows an arrow pointing towards the sun'
-                                    checked={showSunHelper}
-                                    onChange={v => usePlotStore.setState({showSunHelper: v})}
-                                    disabled={cameraAsSun}
-                                />
+                                <QuickTip message='Only for blocks and opaque DDA volumes. Reduces performance' side='bottom'>
+                                    <ToggleButton label='Shadows' checked={useShadows} onChange={v => usePlotStore.setState({useShadows: v})} />
+                                </QuickTip>
+                                <QuickTip message='Shows an arrow pointing towards the sun' side='bottom'>
+                                    <ToggleButton label='Sun helper' checked={showSunHelper} onChange={v => usePlotStore.setState({showSunHelper: v})} disabled={cameraAsSun} />
+                                </QuickTip>
                             </div>
                             <ColorField
                                 label='World color'

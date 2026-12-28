@@ -70,34 +70,31 @@ export const instanceUV = Fn(() => {
     ).div(resolution)
 })
 
-// Vertex-stage sample for a block. colorIn is what the fragment stage receives: vec2(first, second), unswapped for bivariate
-export const sampleBlockStrength = (localCoord: any, textureIdx: any) => {
+// Sample for a block. hidden covers NaNs and values outside the threshold. colorIn is what the fragment stage receives: vec2(first, second), unswapped for bivariate
+export const sampleBlock = (uv: any) => {
+    const { localCoord, textureIdx } = h.getLocalCoord(uv);
+    const block = (strength: any, isNan: any, colorIn: any) => ({
+        hidden: strength.greaterThan(u.threshold.y).or(strength.lessThan(u.threshold.x)).or(isNan),
+        heightFactor: strength.sub(u.displaceZero).mul(u.displacement),
+        colorIn,
+    });
     if (u.bivariate.value){
         const raw = h.sample2(localCoord, textureIdx);
-        return {
-            isNan: h.isNanVal(raw.r).or(h.isNanVal(raw.g)),
-            strength: mix(raw.r, raw.g, u.bivariateSelection), // For some reason select and Ifs don't work as expected on vertex/varying. Mix works though
-            colorIn: varying(raw, 'vBivar'),
-        };
+        // For some reason select and Ifs don't work as expected on vertex/varying. Mix works though
+        return block(mix(raw.r, raw.g, u.bivariateSelection), h.isNanVal(raw.r).or(h.isNanVal(raw.g)), varying(raw, 'vBivar'));
     }
     const rescaled = h.rescaler(h.sample1(localCoord, textureIdx).toVar());
     const strength = clamp(rescaled.mul(u.cScale).add(u.cOffset), 0.0, 0.995);
-    return {
-        isNan: h.isNanVal(rescaled),
-        strength,
-        colorIn: vec2(varying(strength, 'vStrength'), float(0)),
-    };
+    return block(strength, h.isNanVal(rescaled), vec2(varying(strength, 'vStrength'), float(0)));
 }
 
 // Fragment-stage block height at any UV, for shadows. Hidden blocks have no height. toDataUV fills in dataUV and maskUV, and returns validity
 export const blockHeight = (uv: any, toDataUV: (cellUV: any) => { dataUV: any, maskUV: any, valid: any }) => {
     const cellUV = uv.mul(u.displacementResolution).floor().add(0.5).div(u.displacementResolution).toVar();
     const { dataUV, maskUV, valid } = toDataUV(cellUV);
-    const { localCoord, textureIdx } = h.getLocalCoord(dataUV);
-    const { strength, isNan } = sampleBlockStrength(localCoord, textureIdx);
-    const visible = h.inUnitSquare(uv).and(valid).and(isNan.not()).and(h.maskOut(maskUV).not())
-        .and(strength.greaterThanEqual(u.threshold.x)).and(strength.lessThanEqual(u.threshold.y));
-    return select(visible, strength.sub(u.displaceZero).mul(u.displacement).mul(BLOCK_HEIGHT), float(0));
+    const { hidden, heightFactor } = sampleBlock(dataUV);
+    const visible = h.inUnitSquare(uv).and(valid).and(hidden.not()).and(h.maskOut(maskUV).not());
+    return select(visible, heightFactor.mul(BLOCK_HEIGHT), float(0));
 }
 
 export const instanceColor = Fn(([strengths] : [any])=>{

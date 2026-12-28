@@ -26,9 +26,9 @@ export const meshNDotL = () => {
 };
 
 // 0 when the data blocks the way to the sun, else 1. isBelow tells whether a local position is under the data surface
-export const marchShadow = (isBelow: (p: any) => any) => Fn(() => {
+export const marchShadow = (nDotL: any, isBelow: (p: any) => any) => Fn(() => {
     const visibility = float(1).toVar();
-    If(u.useLighting.and(u.useShadows), () => {
+    If(u.useLighting.and(u.useShadows).and(nDotL.greaterThan(0)), () => { // Faces turned away from the sun are already dark
         const dir = sunLocal().toVar();
         Loop(SHADOW_STEPS, ({ i }: { i: any }) => {
             const t = float(i).add(1).div(SHADOW_STEPS); // Squared below, so steps are densest near the surface

@@ -104,13 +104,16 @@ export const SliderField = ({label, help, action, value, onChange, min, max, ste
     </div>
 )
 
-export const ToggleButton = ({id, checked, onChange, disabled} : {
+// Filled when on. Shows On/Off unless given its own label
+export const ToggleButton = ({id, label, checked, onChange, disabled, ...props} : {
     id?: string,
+    label?: string,
     checked: boolean,
     onChange: (val: boolean) => void,
     disabled?: boolean,
-}) => (
+} & Omit<React.ComponentProps<typeof Button>, 'onChange'>) => (
     <Button
+        {...props} // Lets wrappers like QuickTip attach their handlers and ref
         id={id}
         size='sm'
         variant={checked ? 'default' : 'outline'}
@@ -119,7 +122,7 @@ export const ToggleButton = ({id, checked, onChange, disabled} : {
         aria-pressed={checked}
         onClick={() => onChange(!checked)}
     >
-        {checked ? 'On' : 'Off'}
+        {label ?? (checked ? 'On' : 'Off')}
     </Button>
 )
 

@@ -16,7 +16,7 @@ const DEBUG_COARSE = false;
 export type VolumeTraversal = 'dda' | 'raymarch';
 
 // Walks the ray from bounds.x to bounds.y, calling compositeAt for every sample position.
-type Traversal = (vOrigin: any, rayDir: any, bounds: any, comp: Compositor) => any;
+type Traversal = (vOrigin: any, rayDir: any, bounds: any, comp: Pick<Compositor, 'sample'>) => any;
 
 export const createVolumeMaterial = (type: VolumeTraversal, mode: VolumeMode = 'additive', isOrtho = false, useBricks = false) => {
     const material = new THREE.NodeMaterial();
@@ -78,7 +78,6 @@ const litVoxel = (color: any, vOrigin: any, rayDir: any, { tMax, tDelta, stepDir
             sample: ({ d, isNan }) => {
                 If(isMissing(d, isNan).not(), () => { visibility.assign(0); Break(); });
             },
-            finish: () => visibility,
         });
     });
     return lit(color, nDotL, visibility);
@@ -86,7 +85,7 @@ const litVoxel = (color: any, vOrigin: any, rayDir: any, { tMax, tDelta, stepDir
 
 // --- PER-SAMPLE --- //
 // borderUV turns the sample's maskUV into the UV used for the border lookup (identity by default)
-const compositeAt = (comp: Compositor, p: any, borderUV = (maskUV: any) => maskUV) => {
+const compositeAt = (comp: Pick<Compositor, 'sample'>, p: any, borderUV = (maskUV: any) => maskUV) => {
 	const loc = locateSample(p);
 	If(loc.skip.not(), () => {
 		const v = readVoxel(loc.texCoord);
