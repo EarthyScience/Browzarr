@@ -14,6 +14,7 @@ import { sampleCRS } from '@/gpu/textures/ProjectionUtils';
 import { createFlatMapMaterial } from '@/gpu/tsl/flatMap';
 import { InfoViewer } from '@/components/elements/InfoViewer';
 import { SquareMeshes } from './TransectMeshes';
+import { getFlatScale } from './utils/flatScale';
 const FlatMap = () => {
     // ---- Imports ---- //
     const {flipY, dimNames, dimUnits, isFlat, variable2,
@@ -137,7 +138,7 @@ const FlatMap = () => {
     <mesh 
       material={shaderMaterial} 
       geometry={geometry} 
-      scale={[rotateMap && flipY ? -1 : 1, flipY || rotateMap ? -1 : 1, 1]}
+      scale={getFlatScale(flipY, analysisMode ? axis : null)}
       rotation={[0,0,rotateMap ? Math.PI/2 : 0]}
       onPointerEnter={()=>{setShowInfo(true) }}
       onPointerLeave={()=>{setShowInfo(false) }}

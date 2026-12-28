@@ -28,9 +28,7 @@ export const PointCloud = ( )=>{
         flipY: s.flipY, dataShape: s.dataShape, remapTexture: s.remapTexture, shape: s.shape,
         mainTextures: s.mainTextures, bivariate: s.bivariate, useF16Textures: s.useF16Textures
     })))
-    const { colorScale, xRange, yRange, zRange} = usePlotStore(useShallow(s => ({
-        colorScale: s.colorScale, xRange: s.xRange, yRange: s.yRange, zRange: s.zRange
-    })))
+    const colorScale = usePlotStore(s => s.colorScale)
     // --- INITIALIZE --- //
     const globalscale = dataShape[2]/100
     const count = dataShape.reduce((a, b) => a * b , 1)
@@ -54,12 +52,10 @@ export const PointCloud = ( )=>{
     // Unique scaling for points
     useEffect(()=>{
         u.volumeScale.value = shape;
-        u.flatBounds.value = new THREE.Vector4(-xRange[1],-xRange[0],zRange[0], zRange[1]);
-        u.vertBounds.value = new THREE.Vector2(yRange[0],yRange[1]);
         u.dataShape.value = remapTexture 
           ? new THREE.Vector3(remapTexture.image.width, remapTexture.image.height, dataShape[0])
           : new THREE.Vector3(dataShape[2], dataShape[1], dataShape[0])
-      },[shape, xRange, yRange, zRange, dataShape, flipY, remapTexture])
+      },[shape, dataShape, remapTexture])
 
 	// --- CLEANUP --- //
 	useEffect(()=>()=>{ materialObjects.forEach(e=> e.material.dispose()) },[materialObjects])

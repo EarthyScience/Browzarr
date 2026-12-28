@@ -130,9 +130,10 @@ export function uniformUpdater(){
         if (plotType == 'point-cloud') {
             // Point cloud compares against unscaled [-1,1] coords
             u.flatBounds.value.set(-xRange[1], -xRange[0], zRange[0], zRange[1]);
+            const flipPoints = flipY && !remapTexture // The cloud isn't flipped once reprojected
             u.vertBounds.value.set(
-                flipY ? -yRange[1] : yRange[0],
-                flipY ? -yRange[0] : yRange[1],
+                flipPoints ? -yRange[1] : yRange[0],
+                flipPoints ? -yRange[0] : yRange[1],
             );
             return;
         }
