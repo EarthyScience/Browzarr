@@ -31,7 +31,6 @@ export const meshNDotL = () => {
     return dot(normal, toSun).mul(facing);
 };
 
-// crossesBase is an exact test along the whole ray, for thin data the steps could jump over
 export const marchShadow = (nDotL: any, isInside: (p: any) => any, crossesBase?: (dir: any) => any) => Fn(() => {
     const visibility = float(1).toVar();
     If(u.useLighting.and(castsShadows()).and(nDotL.greaterThan(0)), () => { // Faces turned away from the sun are already dark

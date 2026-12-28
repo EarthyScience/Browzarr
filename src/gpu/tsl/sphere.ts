@@ -34,7 +34,6 @@ const maskAndBorder = Fn( () => {
     return result;
 });
 
-// Where the data for a sphere position is stored. Shared by color and displacement so they read the same place. Must be called inside an Fn
 const locateData = (position: any) => {
     const sampleCoord = h.giveUV( position ).toVar();
     const inBounds = h.inUnitSquare( sampleCoord ).toVar(); // Checked before the remap replaces the UV
@@ -54,7 +53,6 @@ const sphereColor = Fn( () => {
     return Color
 })
 
-// Displaced position of a point on the unit sphere
 const displaced = Fn(([normal] : [any]) =>{
     const {inBounds, localCoord, textureIdx} = locateData( normal );
     const newPosition = normal.toVar();
