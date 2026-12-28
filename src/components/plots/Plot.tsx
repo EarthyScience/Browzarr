@@ -140,7 +140,6 @@ const Orbiter = ({isFlat} : {isFlat  : boolean}) =>{
   return (
     <OrbitControls 
       ref={orbitRef} 
-      enableRotate={!isFlat || !useOrtho || !displaceFaces} 
       enablePan={true} 
       maxDistance={50}
       minZoom={1} 

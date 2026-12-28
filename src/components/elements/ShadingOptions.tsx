@@ -75,8 +75,8 @@ export const ShadingOptions = () => {
                                 </div>
                             </Hider>
                             <div className='grid grid-cols-2 gap-2'>
-                                <QuickTip message='Only for blocks and opaque DDA volumes. Reduces performance' side='bottom'>
-                                    <ToggleButton label='Shadows' checked={useShadows} onChange={v => usePlotStore.setState({useShadows: v})} />
+                                <QuickTip message='Only for sun light on blocks and opaque DDA volumes. Reduces performance' side='bottom'>
+                                    <ToggleButton label='Shadows' checked={useShadows} onChange={v => usePlotStore.setState({useShadows: v})} disabled={cameraAsSun} />
                                 </QuickTip>
                                 <QuickTip message='Shows an arrow pointing towards the sun' side='bottom'>
                                     <ToggleButton label='Sun helper' checked={showSunHelper} onChange={v => usePlotStore.setState({showSunHelper: v})} disabled={cameraAsSun} />

@@ -8,7 +8,7 @@ import * as h from './utils/commonHelpers';
 import * as u from './utils/uniforms';
 import { hitBox, isMissing, locateSample, readVoxel, rayVaryings } from './utils/volumeHelpers';
 import { Compositor, makeCompositor, VolumeMode } from './utils/compositors';
-import { lit, sunLocal } from './utils/lighting';
+import { castsShadows, lit, sunLocal } from './utils/lighting';
 
 // DEBUG: render the first occupied coarse brick instead of the volume (only when useBricks)
 const DEBUG_COARSE = false;
@@ -69,10 +69,10 @@ const litVoxel = (color: any, vOrigin: any, rayDir: any, { tMax, tDelta, stepDir
     const tEnter = tMax.sub(tDelta).toVar();
     const t = max(tEnter.x, max(tEnter.y, tEnter.z)).toVar();
     const normal = step(vec3(t), tEnter).mul(stepDir).negate().toVar();
-    const sun = sunLocal().toVar();
+    const sun = sunLocal(rayDir.negate()).toVar();
     const nDotL = dot(normal, sun).toVar();
     const visibility = float(1).toVar();
-    If(u.useShadows.and(nDotL.greaterThan(0.0)), () => {
+    If(castsShadows().and(nDotL.greaterThan(0.0)), () => {
         const origin = vOrigin.add(rayDir.mul(t)).add(normal.mul(u.volumeScale.div(u.dataShape)).mul(0.01)).toVar();
         ddaTraverse(origin, sun, vec2(0, hitBox(origin, sun).y).toVar(), {
             sample: ({ d, isNan }) => {

@@ -1,11 +1,12 @@
 import {
-    cameraPosition, cameraProjectionMatrix, cameraWorldMatrix,
+    cameraPosition, cameraWorldMatrix,
     clamp, dot, float, Fn, instanceIndex, int, max, min, mix,
     modelWorldMatrixInverse, positionGeometry, select, varying, vec2, vec4
 } from 'three/tsl';
 import * as THREE from 'three/webgpu';
 import * as h from './commonHelpers';
 import * as u from './uniforms';
+import { isOrtho } from './lighting';
 
 // Block height for a heightFactor of 1
 const BLOCK_HEIGHT = 0.05;
@@ -39,10 +40,9 @@ export const orientBlock = ({ base, axes, size, heightFactor }: { base: any, axe
     const center = base.add(heightAxis.mul(low.add(high).mul(0.5)));
 
     // Orthographic view rays are parallel, so every block uses the camera's direction instead of its position
-    const isOrtho = cameraProjectionMatrix.element(int(3)).w.equal(1);
     const localCamera = modelWorldMatrixInverse.mul(vec4(cameraPosition, 1)).xyz;
     const localDirection = modelWorldMatrixInverse.mul(vec4(cameraWorldMatrix.element(int(2)).xyz, 0)).xyz;
-    const toCamera = select(isOrtho, localDirection, localCamera.sub(center)).toVar();
+    const toCamera = select(isOrtho(), localDirection, localCamera.sub(center)).toVar();
 
     const facing = (axis: any) => select(dot(toCamera, axis).lessThan(0), float(-1), float(1));
     const corner = positionGeometry;

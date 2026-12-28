@@ -1,16 +1,20 @@
 import {
-    Break, cameraViewMatrix, cameraWorldMatrix, cross, dot, float, Fn, If, Loop, max, mix,
-    modelWorldMatrixInverse, positionLocal, positionView, positionViewDirection, select, vec3, vec4
+    Break, cameraProjectionMatrix, cameraViewMatrix, cameraWorldMatrix, cross, dot, float, Fn, If, int, Loop, max, mix,
+    modelWorldMatrixInverse, positionLocal, positionView, select, vec3, vec4
 } from 'three/tsl';
 import * as u from './uniforms';
 
 const SHADOW_STEPS = 32;
 
-// World space direction to the sun. The camera looks down its own -z, so +z points back at the viewer
-const sunWorld = () => select(u.cameraAsSun, cameraWorldMatrix.mul(vec4(0, 0, 1, 0)).xyz, u.sunDir);
+export const isOrtho = () => cameraProjectionMatrix.element(int(3)).w.equal(1);
 
-// Sun direction in the mesh's local space, where shadow rays are marched
-export const sunLocal = () => modelWorldMatrixInverse.mul(vec4(sunWorld(), 0)).xyz;
+const viewerView = () => select(isOrtho(), vec3(0, 0, 1), positionView.negate().normalize());
+const viewerLocal = () => modelWorldMatrixInverse.mul(vec4(cameraWorldMatrix.mul(vec4(viewerView(), 0)).xyz, 0)).xyz.normalize();
+
+export const sunLocal = (toViewer: any = viewerLocal()) => select(u.cameraAsSun, toViewer, modelWorldMatrixInverse.mul(vec4(u.sunDir, 0)).xyz);
+
+// cameraSun only casts shadows the camera can't see. Disable during this
+export const castsShadows = () => u.useShadows.and(u.cameraAsSun.not());
 
 export const lit = (color: any, nDotL: any, visibility: any = float(1)) => {
     const direct = max(nDotL, 0).mul(visibility);
@@ -21,14 +25,15 @@ export const lit = (color: any, nDotL: any, visibility: any = float(1)) => {
 // N.L from the rendered surface itself, so it stays correct after displacement
 export const meshNDotL = () => {
     const normal = cross(positionView.dFdx(), positionView.dFdy()).normalize().toVar();
-    const facing = select(dot(normal, positionViewDirection).lessThan(0), float(-1), float(1));
-    return dot(normal, cameraViewMatrix.mul(vec4(sunWorld(), 0)).xyz).mul(facing);
+    const toViewer = viewerView().toVar();
+    const facing = select(dot(normal, toViewer).lessThan(0), float(-1), float(1));
+    const toSun = select(u.cameraAsSun, toViewer, cameraViewMatrix.mul(vec4(u.sunDir, 0)).xyz);
+    return dot(normal, toSun).mul(facing);
 };
 
-// 0 when the data blocks the way to the sun, else 1. isBelow tells whether a local position is under the data surface
 export const marchShadow = (nDotL: any, isBelow: (p: any) => any) => Fn(() => {
     const visibility = float(1).toVar();
-    If(u.useLighting.and(u.useShadows).and(nDotL.greaterThan(0)), () => { // Faces turned away from the sun are already dark
+    If(u.useLighting.and(castsShadows()).and(nDotL.greaterThan(0)), () => { // Faces turned away from the sun are already dark
         const dir = sunLocal().toVar();
         Loop(SHADOW_STEPS, ({ i }: { i: any }) => {
             const t = float(i).add(1).div(SHADOW_STEPS); // Squared below, so steps are densest near the surface
