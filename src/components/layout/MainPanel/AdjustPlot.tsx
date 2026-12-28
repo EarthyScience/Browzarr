@@ -19,6 +19,7 @@ import { HiAdjustmentsHorizontal } from "react-icons/hi2";
 import { resetProjection } from '@/gpu/textures/ProjectionTexture';
 import {AxisCropper} from '@/components/elements/AxisCropper';
 import { Masker } from '@/components/elements/Masker';
+import { ShadingOptions } from '@/components/elements/ShadingOptions';
 import { useColormapStore } from '@/stores/ColormapStore';
 import { useValueScales } from '@/hooks';
 import { PanelButton, usePanelSide } from './PanelButton';
@@ -381,6 +382,7 @@ const GlobalOptions = () => {
             <Masker/>
             {plotType !== 'sphere' && <Transformations />}
             <Reprojection />
+            <ShadingOptions />
             <SwitchField
                 id='show-borders'
                 label='Show borders'

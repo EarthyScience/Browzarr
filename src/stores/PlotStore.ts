@@ -65,6 +65,14 @@ type PlotState ={
   overRideCamera: boolean; // Prevent Camera from resetting until initial position is set. 
   preProject: boolean;
   colorScale: string | undefined;
+  useLighting: boolean;
+  useShadows: boolean;
+  sunAzimuth: number; // Degrees, 0 is +z and 90 is +x
+  sunElevation: number;
+  sunStrength: number;
+  worldColor: string; // Ambient light
+  cameraAsSun: boolean;
+  showSunHelper: boolean;
 
   setQuality: (quality: number) => void;
   setTimeScale: (timeScale : number) =>void;
@@ -180,6 +188,14 @@ export const usePlotStore = create<PlotState>((set, get) => ({
   overRideCamera: false,
   preProject : false, // reproject data on dataloader before 'show' is true;
   colorScale: undefined,
+  useLighting: false,
+  useShadows: true,
+  sunAzimuth: -15,
+  sunElevation: 45,
+  sunStrength: 1,
+  worldColor: "#595959",
+  cameraAsSun: false,
+  showSunHelper: false,
 
   setVTransferRange: (vTransferRange) => set({ vTransferRange }),
   setVTransferScale: (vTransferScale) => set({ vTransferScale }),

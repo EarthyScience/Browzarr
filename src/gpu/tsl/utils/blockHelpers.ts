@@ -1,11 +1,12 @@
 import {
-    cameraPosition, cameraProjectionMatrix, cameraWorldMatrix,
+    cameraPosition, cameraWorldMatrix,
     clamp, dot, float, Fn, instanceIndex, int, max, min, mix,
     modelWorldMatrixInverse, positionGeometry, select, varying, vec2, vec4
 } from 'three/tsl';
 import * as THREE from 'three/webgpu';
 import * as h from './commonHelpers';
 import * as u from './uniforms';
+import { isOrtho } from './lighting';
 
 // Block height for a heightFactor of 1
 const BLOCK_HEIGHT = 0.05;
@@ -39,10 +40,9 @@ export const orientBlock = ({ base, axes, size, heightFactor }: { base: any, axe
     const center = base.add(heightAxis.mul(low.add(high).mul(0.5)));
 
     // Orthographic view rays are parallel, so every block uses the camera's direction instead of its position
-    const isOrtho = cameraProjectionMatrix.element(int(3)).w.equal(1);
     const localCamera = modelWorldMatrixInverse.mul(vec4(cameraPosition, 1)).xyz;
     const localDirection = modelWorldMatrixInverse.mul(vec4(cameraWorldMatrix.element(int(2)).xyz, 0)).xyz;
-    const toCamera = select(isOrtho, localDirection, localCamera.sub(center)).toVar();
+    const toCamera = select(isOrtho(), localDirection, localCamera.sub(center)).toVar();
 
     const facing = (axis: any) => select(dot(toCamera, axis).lessThan(0), float(-1), float(1));
     const corner = positionGeometry;
@@ -59,7 +59,6 @@ export const orientBlock = ({ base, axes, size, heightFactor }: { base: any, axe
     return { position, offset };
 }
 
-// Center UV of this instance's cell in the displacement grid
 export const instanceUV = Fn(() => {
     const resolution = u.displacementResolution;
     const px = instanceIndex.mod(resolution.x);
@@ -70,23 +69,30 @@ export const instanceUV = Fn(() => {
     ).div(resolution)
 })
 
-// Vertex-stage sample for a block. colorIn is what the fragment stage receives: vec2(first, second), unswapped for bivariate
-export const sampleBlockStrength = (localCoord: any, textureIdx: any) => {
+export const sampleBlock = (uv: any) => {
+    const { localCoord, textureIdx } = h.getLocalCoord(uv);
+    const block = (strength: any, isNan: any, colorIn: any) => ({
+        hidden: strength.greaterThan(u.threshold.y).or(strength.lessThan(u.threshold.x)).or(isNan),
+        heightFactor: strength.sub(u.displaceZero).mul(u.displacement),
+        colorIn,
+    });
     if (u.bivariate.value){
         const raw = h.sample2(localCoord, textureIdx);
-        return {
-            isNan: h.isNanVal(raw.r).or(h.isNanVal(raw.g)),
-            strength: mix(raw.r, raw.g, u.bivariateSelection), // For some reason select and Ifs don't work as expected on vertex/varying. Mix works though
-            colorIn: varying(raw, 'vBivar'),
-        };
+        // For some reason select and Ifs don't work as expected on vertex/varying. Mix works though
+        return block(mix(raw.r, raw.g, u.bivariateSelection), h.isNanVal(raw.r).or(h.isNanVal(raw.g)), varying(raw, 'vBivar'));
     }
     const rescaled = h.rescaler(h.sample1(localCoord, textureIdx).toVar());
     const strength = clamp(rescaled.mul(u.cScale).add(u.cOffset), 0.0, 0.995);
-    return {
-        isNan: h.isNanVal(rescaled),
-        strength,
-        colorIn: vec2(varying(strength, 'vStrength'), float(0)),
-    };
+    return block(strength, h.isNanVal(rescaled), vec2(varying(strength, 'vStrength'), float(0)));
+}
+
+// Fragment-stage block height for shadows. Hidden blocks have no height.
+export const blockHeight = (uv: any, toDataUV: (cellUV: any) => { dataUV: any, maskUV: any, valid: any }) => {
+    const cellUV = uv.mul(u.displacementResolution).floor().add(0.5).div(u.displacementResolution).toVar();
+    const { dataUV, maskUV, valid } = toDataUV(cellUV);
+    const { hidden, heightFactor } = sampleBlock(dataUV);
+    const visible = h.inUnitSquare(uv).and(valid).and(hidden.not()).and(h.maskOut(maskUV).not());
+    return select(visible, heightFactor.mul(BLOCK_HEIGHT), float(0));
 }
 
 export const instanceColor = Fn(([strengths] : [any])=>{

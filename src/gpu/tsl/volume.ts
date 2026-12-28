@@ -1,13 +1,14 @@
 import {
     abs, any, Break, ceil, clamp, Discard, EPSILON, float, floor, Fn, fract, greaterThanEqual, If, int,
-    ivec3, lessThan, Loop, max, min, mod, normalize, select, sign, vec3, vec4, bool,
+    ivec3, lessThan, Loop, max, min, mod, normalize, select, sign, step, dot, vec3, vec4, bool,
 	vec2
 } from 'three/tsl';
 import * as THREE from 'three/webgpu';
 import * as h from './utils/commonHelpers';
 import * as u from './utils/uniforms';
-import { hitBox, locateSample, readVoxel, rayVaryings } from './utils/volumeHelpers';
+import { hitBox, isMissing, locateSample, readVoxel, rayVaryings } from './utils/volumeHelpers';
 import { Compositor, makeCompositor, VolumeMode } from './utils/compositors';
+import { castsShadows, lit, sunLocal } from './utils/lighting';
 
 // DEBUG: render the first occupied coarse brick instead of the volume (only when useBricks)
 const DEBUG_COARSE = false;
@@ -15,7 +16,7 @@ const DEBUG_COARSE = false;
 export type VolumeTraversal = 'dda' | 'raymarch';
 
 // Walks the ray from bounds.x to bounds.y, calling compositeAt for every sample position.
-type Traversal = (vOrigin: any, rayDir: any, bounds: any, comp: Compositor) => void;
+type Traversal = (vOrigin: any, rayDir: any, bounds: any, comp: Pick<Compositor, 'sample'>) => any;
 
 export const createVolumeMaterial = (type: VolumeTraversal, mode: VolumeMode = 'additive', isOrtho = false, useBricks = false) => {
     const material = new THREE.NodeMaterial();
@@ -52,13 +53,39 @@ const volumeShader = (traverse: Traversal, mode: VolumeMode, useBricks=false) =>
 		}
 	}
     const comp = makeCompositor(mode);
-    traverse(vOrigin, rayDir, bounds, comp);
-    return comp.finish();
+    const hit = traverse(vOrigin, rayDir, bounds, comp);
+    const color = comp.finish().toVar();
+    // Only opaque DDA hits have a surface to shade
+    if (hit && mode === 'additive') {
+        If(u.useLighting.and(u.transparency.lessThanEqual(0.0)).and(color.a.greaterThanEqual(0.99)), () => {
+            color.assign(litVoxel(color, vOrigin, rayDir, hit));
+        });
+    }
+    return color;
 });
+
+// hit is the state ddaTraverse stopped in. The ray entered the voxel through the axis it crossed last
+const litVoxel = (color: any, vOrigin: any, rayDir: any, { tMax, tDelta, stepDir }: any) => {
+    const tEnter = tMax.sub(tDelta).toVar();
+    const t = max(tEnter.x, max(tEnter.y, tEnter.z)).toVar();
+    const normal = step(vec3(t), tEnter).mul(stepDir).negate().toVar();
+    const sun = sunLocal(rayDir.negate()).toVar();
+    const nDotL = dot(normal, sun).toVar();
+    const visibility = float(1).toVar();
+    If(castsShadows().and(nDotL.greaterThan(0.0)), () => {
+        const origin = vOrigin.add(rayDir.mul(t)).add(normal.mul(u.volumeScale.div(u.dataShape)).mul(0.01)).toVar();
+        ddaTraverse(origin, sun, vec2(0, hitBox(origin, sun).y).toVar(), {
+            sample: ({ d, isNan }) => {
+                If(isMissing(d, isNan).not(), () => { visibility.assign(0); Break(); });
+            },
+        });
+    });
+    return lit(color, nDotL, visibility);
+};
 
 // --- PER-SAMPLE --- //
 // borderUV turns the sample's maskUV into the UV used for the border lookup (identity by default)
-const compositeAt = (comp: Compositor, p: any, borderUV = (maskUV: any) => maskUV) => {
+const compositeAt = (comp: Pick<Compositor, 'sample'>, p: any, borderUV = (maskUV: any) => maskUV) => {
 	const loc = locateSample(p);
 	If(loc.skip.not(), () => {
 		const v = readVoxel(loc.texCoord);
@@ -78,19 +105,19 @@ const ddaTraverse: Traversal = (vOrigin, rayDir, bounds, comp) => {
     // Initial voxel from the ray's entry point into the box.
     const p0 = vOrigin.add( bounds.x.mul( rayDir ) );
     const localPos = clamp( p0.sub( boxMin ).div( u.volumeScale ), vec3( 0.0 ), vec3( 1.0 ).sub( vec3( EPSILON ) ) ).mul( gridRes );
-    const voxel = clamp( ivec3( floor( localPos ) ), ivec3( 0 ), ivec3( gridRes ).sub( 1 ) ).toVar("voxel");
+    const voxel = clamp( ivec3( floor( localPos ) ), ivec3( 0 ), ivec3( gridRes ).sub( 1 ) ).toVar();
     // Standard 3D DDA (Amanatides & Woo) setup.
     const stepDir = sign( rayDir );
     const stepDirI = ivec3( stepDir );
     const nextBoundary = boxMin.add( vec3( voxel ).add( max( stepDir, 0.0 ) ).mul( voxelSize ) );
-    const tMax = nextBoundary.sub( vOrigin ).div( rayDir ).toVar("tMax");
-    const tDelta = voxelSize.div( abs( rayDir ) ).toVar("tDelta");
+    const tMax = nextBoundary.sub( vOrigin ).div( rayDir ).toVar();
+    const tDelta = voxelSize.div( abs( rayDir ) ).toVar();
     // // Handle parallel rays. If ray has < eps component in an axis, it will never cross that axis
     // // If it is degen just manually set the interesction distance to someting arbitrarly high
     const degenerate = lessThan( abs( rayDir ), vec3( EPSILON ) );
     tMax.assign( select(degenerate, vec3( 1e30 ), tMax ));
     tDelta.assign( select(  degenerate, vec3( 1e30 ), tDelta ));
-    const t = bounds.x.toVar('t');
+    const t = bounds.x.toVar();
     const maxSteps = int( gridRes.x.add( gridRes.y ).add( gridRes.z ) ).mul( 2 ).add( 8 );
 
 	// Samples sit at voxel centers, but borders use the continuous hit point so they stay sharp
@@ -124,6 +151,7 @@ const ddaTraverse: Traversal = (vOrigin, rayDir, bounds, comp) => {
             Break();
         });
     })
+    return { tMax, tDelta, stepDir };
 }
 
 // --- RAYMARCH --- //

@@ -1,7 +1,7 @@
 import { OrbitControls } from '@react-three/drei';
 import React, { useMemo, useRef, useEffect } from 'react';
 import * as THREE from 'three/webgpu';
-import { PointCloud, DataCube, FlatMap, Sphere, CountryBorders, AxisLines, SphereBlocks, FlatBlocks, KeyFramePreviewer, TransformGroup } from '@/components/plots';
+import { PointCloud, DataCube, FlatMap, Sphere, CountryBorders, AxisLines, SphereBlocks, FlatBlocks, KeyFramePreviewer, SunDirection, TransformGroup } from '@/components/plots';
 import { Canvas, invalidate, useThree } from '@react-three/fiber';
 import { createDataTexture } from '@/gpu/textures';
 import { useAnalysisStore } from '@/stores/AnalysisStore';
@@ -14,7 +14,7 @@ import { overLayTunnel } from '@/components/elements/InfoViewer';
 import { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import ExportCanvas from '@/components/elements/ExportCanvas';
 import { useDataFetcher } from '@/hooks/useDataFetcher';
-import { reproject } from '@/gpu/textures/ProjectionTexture';
+import { handleIrregularGrid, reproject } from '@/gpu/textures/ProjectionTexture';
 import * as u from '@/gpu/tsl/utils/uniforms'
 const TransectNotice = () =>{
   const selectTS = usePlotStore(s => s.selectTS)
@@ -160,6 +160,7 @@ const Plot = () => {
   const {plotType, displaceFaces, setPlotType} = usePlotStore(useShallow(s => ({
     plotType: s.plotType, displaceFaces: s.displaceFaces, setPlotType: s.setPlotType
   })))
+  const showSun = usePlotStore(s => s.useLighting && s.showSunHelper && !s.cameraAsSun)
   const {analysisMode, useEditor} = useAnalysisStore(useShallow(s => ({
     analysisMode: s.analysisMode, useEditor: s.useEditor
   })))
@@ -191,6 +192,7 @@ const Plot = () => {
   useEffect(()=>{
     const thisUnique = ['sphere','point-cloud'].includes(plotType)
     if ((thisUnique || prevUniqueRep.current != thisUnique) && remapTexture)reproject(); // Reproject if unique unless changing from unique to non-unique. Also only if already remapped
+    else if (show && plotType === 'sphere') handleIrregularGrid(); // Irregular grids need their own lookup texture on the sphere. Before show, useDataFetcher handles it
     prevUniqueRep.current = thisUnique;
   },[plotType])
   useEffect(()=>{
@@ -257,6 +259,7 @@ const Plot = () => {
             {displaceFaces ? <SphereBlocks /> : <Sphere /> }
           </>
         }
+        {show && showSun && <SunDirection />}
         <MemoOrbit isFlat={plotType == "flat"} />
       </Canvas>
     </div>
