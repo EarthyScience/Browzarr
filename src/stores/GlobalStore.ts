@@ -36,7 +36,7 @@ type StoreState = {
   axisDimUnits: string[];
   plotDim: number;
   flipY:boolean;
-  initStore:string;
+  initStore:string | undefined;
   storeFromURL: boolean;
   variable: string | undefined;
   variable2: string | undefined;
@@ -133,7 +133,7 @@ const createStore = () => create<StoreState>((set, get) => ({
   dimCoords: {},
   plotDim: 0,
   flipY: false,
-  initStore: ESDC,
+  initStore: undefined,
   storeFromURL: false,
   variable: undefined,
   variable2: undefined,

@@ -68,6 +68,7 @@ export async function initializeStore(): Promise<boolean> {
 	const {initStore} = useGlobalStore.getState()
 	const {useNC, ReFetch, setCurrentStore} = useZarrStore.getState()
 	// ---- Handle Code Inputs ---- //
+	if (!initStore) return false;
 	if (initStore.startsWith("local:")) {
 		const path = initStore.replace('local:', '');  
 		if (useNC){
