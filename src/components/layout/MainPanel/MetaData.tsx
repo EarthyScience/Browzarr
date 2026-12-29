@@ -90,7 +90,6 @@ function useSizeData(
         const pendingSlices: [number, number][] = [];
         dims.forEach(dim => { pendingSlices[dim.dataDim] = [dim.start, dim.stop + 1] });
         const cacheBase = getCacheBase(undefined, meta.name, pendingMapping, pendingSlices);
-        console.log(cacheBase)
         const variable2Base = variable2 ? getCacheBase(undefined, variable2, pendingMapping, pendingSlices) : null;
         let newCachedChunks: string | null = null;
         if (meta && meta.chunks && meta.shape) {
