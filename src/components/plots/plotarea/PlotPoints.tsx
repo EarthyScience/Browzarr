@@ -66,7 +66,7 @@ function PlotPoints({ points, transectID, instanceVals, pointSetters, scalers }:
       const dummy = new THREE.Object3D();
       const matrix = new THREE.Matrix4();
       const position = new THREE.Vector3();
-      if (thisID != lastID.current && lastID.current){ //Revert last big point to small
+      if (thisID != lastID.current && lastID.current !== null){ //Revert last big point to small
         ref.current.getMatrixAt(lastID.current, matrix);
         position.setFromMatrixPosition(matrix)
         dummy.scale.set(pointSize/zoom, pointSize/zoom, pointSize/zoom)
@@ -96,7 +96,7 @@ function PlotPoints({ points, transectID, instanceVals, pointSetters, scalers }:
       const dummy = new THREE.Object3D();
       const matrix = new THREE.Matrix4()
       const position = new THREE.Vector3()
-      if (lastID.current){
+      if (lastID.current !== null){
         ref.current.getMatrixAt(exitID,matrix)
         position.setFromMatrixPosition(matrix)
         // Restore normal scale with data scaling
