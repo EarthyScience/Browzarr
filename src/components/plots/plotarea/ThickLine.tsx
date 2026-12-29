@@ -98,7 +98,6 @@ const ThickLine = ({height, xScale, yScale, pointSetters} : ThickLineProps) => {
           indices.push(i0, i1, i2); // First triangle
           indices.push(i1, i3, i2); // Second triangle
       }
-
       // Create geometry
       const geometry = new THREE.BufferGeometry();
       geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
