@@ -10,7 +10,7 @@ import { NCFetcher, Selection, zarrFetcher } from "./dataFetchers";
 type Range = [number, number];
 
 export async function GetArray(varOveride?: string) {
-    const { idx4D, variable, setProgress, setStrides, setStatus } = useGlobalStore.getState();
+    const { variable, setProgress, setStrides, setStatus } = useGlobalStore.getState();
     const { compress, ndSlices, axisMapping, coarsen, kernelSize, kernelDepth, useNC, setCurrentChunks, setArraySize } = useZarrStore.getState();
     const { cache } = useCacheStore.getState();
     const fetcher = useNC ? NCFetcher() : zarrFetcher();
@@ -63,7 +63,7 @@ export async function GetArray(varOveride?: string) {
         const s = ndSlices?.[i] as Range | number | undefined;
         if (dims.includes(i)) return [0, shape[i]];
         if (Array.isArray(s)) return [s[0], s[1] ?? shape[i]];
-        return s ?? (rank >= 4 && i === 0 ? idx4D ?? 0 : 0);
+        return s ?? 0;
     });
     // Scalar dims are collapsed by the fetch, so a dim's index in the raw shape
     // is the number of range dims before it

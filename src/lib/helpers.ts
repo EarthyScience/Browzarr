@@ -291,14 +291,14 @@ export function GetCurrentArray(overrideStore?: string, overrideVariable?: strin
   }
 }
 
-export function getCacheBase(overrideStore?: string, overrideVariable?: string, overrideMapping?: { x: number, y: number, z: number }){
-	const { variable, idx4D, initStore } = useGlobalStore.getState()
-	const { ndSlices, axisMapping: storeMapping } = useZarrStore.getState()
+export function getCacheBase(overrideStore?: string, overrideVariable?: string, overrideMapping?: { x: number, y: number, z: number }, overrideSlices?: [number, number][]){
+	const { variable, initStore } = useGlobalStore.getState()
+	const { ndSlices: storeSlices, axisMapping: storeMapping } = useZarrStore.getState()
 	const axisMapping = overrideMapping ?? storeMapping
-	const scalarIndices = (ndSlices ?? []).flatMap((slice, dim) => typeof slice === "number" ? [`${dim}:${slice}`] : [])
+	const plottedDims = Object.values(axisMapping)
+	const collapsedPositions = (overrideSlices ?? storeSlices ?? []).flatMap((slice, dim) => plottedDims.includes(dim) ? [] : [`${dim}:${[slice].flat()[0]}`])
 	const mapping = `x${axisMapping.x}y${axisMapping.y}z${axisMapping.z}`
-	const time = idx4D !== undefined && idx4D !== null ? `time${idx4D}` : ""
-	return [overrideStore ?? initStore, overrideVariable ?? variable, ...scalarIndices, mapping, time].filter(part => part !== "").join("_")
+	return [overrideStore ?? initStore, overrideVariable ?? variable, ...collapsedPositions, mapping].join("_")
 }
 
 export function GetZChunk(zElement: number){

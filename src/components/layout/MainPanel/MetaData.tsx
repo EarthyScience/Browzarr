@@ -53,6 +53,7 @@ type Props = {
 
 function useSizeData(
     meta: Record<string, any>,
+    dims: DimSelection[],
     plotted: DimSelection[],
     cacheSize: number,
     isBivariate: boolean,
@@ -86,8 +87,11 @@ function useSizeData(
             y: axisIndices.at(-2) as number,
             z: axisIndices.at(-3) as number
         };
-        const cacheBase = getCacheBase(undefined, meta.name, pendingMapping);
-        const variable2Base = variable2 ? getCacheBase(undefined, variable2, pendingMapping) : null;
+        const pendingSlices: [number, number][] = [];
+        dims.forEach(dim => { pendingSlices[dim.dataDim] = [dim.start, dim.stop + 1] });
+        const cacheBase = getCacheBase(undefined, meta.name, pendingMapping, pendingSlices);
+        console.log(cacheBase)
+        const variable2Base = variable2 ? getCacheBase(undefined, variable2, pendingMapping, pendingSlices) : null;
         let newCachedChunks: string | null = null;
         if (meta && meta.chunks && meta.shape) {
             const chunks = meta.chunks;
@@ -115,7 +119,7 @@ function useSizeData(
             if (total > 0 && accum > 0)  newCachedChunks = `${accum}/${total}`;
         }
         return newCachedChunks;
-      }, [meta, cache, initStore, plotted, isBivariate, variable2]);
+      }, [meta, cache, initStore, dims, plotted, isBivariate, variable2]);
     
     return {
         currentSize,
@@ -267,7 +271,7 @@ export const MetaData = ({ meta, metadata }: Props) => {
 		const { dataDim } = prev[slot];
 		return { ...dim, dataDim, start: 0, stop: dim.plotted ? dimArrays[dataDim].length - 1 : 0 };
 	}));
-	const sizeData = useSizeData(meta, plotted, cacheSize, isBivariate, variable2);
+	const sizeData = useSizeData(meta, dims, plotted, cacheSize, isBivariate, variable2);
 	const [collapsedOpen, setCollapsedOpen] = useState(false)
 	const collapsedCount = dims.length - plotted.length;
 	const axes = axisStyles.slice(plotted.length === 3 ? 0 : 1);

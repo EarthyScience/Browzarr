@@ -52,7 +52,6 @@ type StoreState = {
 	cameraMoving: boolean;
   scalingFactors: number[];
   is4D: boolean;
-  idx4D: number | null;
   titleDescription: { title: string | null; description: string | null };
   textureArrayDepths: number[];
   textureData: Uint8Array | Uint16Array;
@@ -98,7 +97,6 @@ type StoreState = {
   setProgress: (progress: number | undefined) => void;
   setStatus: (status: string | null) => void;
   setIs4D: (is4D: boolean) => void;
-  setIdx4D: (idx4D: number | null) => void;
   setTitleDescription: (titleDescription: { title: string | null; description: string | null }) => void;
   setTextureArrayDepths: (textureArrayResolution: number[] ) => void;
   setTextureData: (textureData: Uint8Array | Uint16Array ) => void;
@@ -146,7 +144,6 @@ const createStore = () => create<StoreState>((set, get) => ({
   progress: 0,
   status: null,
   is4D: false,
-  idx4D: null,
   titleDescription: { title: null, description: null },
   textureArrayDepths: [1,1,1], 
   textureData: new Uint8Array(1),
@@ -213,7 +210,6 @@ const createStore = () => create<StoreState>((set, get) => ({
   setIsFlat: (isFlat) => set({ isFlat }),
   setProgress: (progress) => set({ progress }),
   setIs4D: (is4D) => set({ is4D }),
-  setIdx4D: (idx4D) => set({ idx4D }),
   setTitleDescription: (titleDescription) => set({ titleDescription }),
   setTextureArrayDepths: (textureArrayDepths) => set({ textureArrayDepths }),
   setTextureData: (textureData) => set({ textureData }),
