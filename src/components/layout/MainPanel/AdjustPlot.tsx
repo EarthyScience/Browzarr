@@ -3,6 +3,7 @@ import React, {useState, useEffect, useRef, useCallback, useMemo} from 'react'
 import { useAnalysisStore } from '@/stores/AnalysisStore';
 import { useGlobalStore } from '@/stores/GlobalStore';
 import { usePlotStore } from '@/stores/PlotStore';
+import { IDENTITY_ORIENTATION } from '@/lib/plotTransform';
 import '../css/MainPanel.css'
 import { useShallow } from 'zustand/shallow';
 import { SliderThumbs } from '@/components/widgets/SliderThumbs';
@@ -12,6 +13,7 @@ import { Input, Hider, Button, Switcher, QuickTip, QuickSelect, SelectItem } fro
 import { parseLoc, normalize, denormalize } from '@/lib/helpers';
 import { RiCloseLargeLine } from "react-icons/ri";
 import { Reprojection } from '@/components/elements/Reprojection';
+import { Transformations } from '@/components/elements/Transformations';
 import { FaLongArrowAltUp } from "react-icons/fa";
 import { HiAdjustmentsHorizontal } from "react-icons/hi2";
 import { resetProjection } from '@/gpu/textures/ProjectionTexture';
@@ -220,7 +222,7 @@ const PointOptions = () => {
 }
 
 const FlatOptions = () => {
-    const {displacement, displaceFaces, offsetNegatives, rotateFlat,
+    const {displacement, displaceFaces, offsetNegatives,
         setDisplacement, setDisplaceFaces, setOffsetNegatives, setResetCamera} = usePlotStore(useShallow(s => s))
     return (
         <>
@@ -232,7 +234,6 @@ const FlatOptions = () => {
                 onClick={()=>{
                     if (displaceFaces) setResetCamera(!usePlotStore.getState().resetCamera)
                     setDisplaceFaces(!displaceFaces)
-                    usePlotStore.setState({rotateFlat: false})
                 }}
             />
             <Hider show={displaceFaces}>
@@ -245,7 +246,6 @@ const FlatOptions = () => {
                         onChange={setDisplacement}
                     />
                     <SwitchField id='offset-switch' label='Offset negatives' checked={offsetNegatives} onChange={setOffsetNegatives} />
-                    <SwitchField id='rotate-switch' label='Rotate' checked={rotateFlat} onChange={e => usePlotStore.setState({rotateFlat: e})} />
                 </Group>
             </Hider>
         </>
@@ -379,8 +379,9 @@ const GlobalOptions = () => {
                     <SwitchField id='interpolate-pixels' label='Interpolate pixels' checked={interpPixels} onChange={setInterpPixels} />
                 </>
             }
-            <Masker/>
             <Reprojection />
+            <Masker/>
+            {plotType !== 'sphere' && <Transformations />}
             <ShadingOptions />
             <SwitchField
                 id='show-borders'
@@ -439,6 +440,7 @@ function resetViz(){
         displaceFaces: true,
         fillValue: undefined,
         maskValue: 0,
+        orientation: IDENTITY_ORIENTATION,
     })
     resetProjection();
 }

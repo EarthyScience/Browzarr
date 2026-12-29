@@ -10,12 +10,13 @@ import * as THREE from 'three/webgpu';
 import { useShallow } from 'zustand/shallow';
 import { createFlatBlocksMaterial } from '@/gpu/tsl/flatBlocks';
 import { createBlockGeometry } from '@/gpu/tsl/utils/blockHelpers';
+import { getFlatScale } from './utils/flatScale';
 const FlatBlocks = () => {
     const {flipY, dataShape, axisDimArrays, remapTexture} = useGlobalStore(useShallow(s => ({
         flipY: s.flipY, dataShape: s.dataShape, axisDimArrays: s.axisDimArrays, 
         remapTexture: s.remapTexture, 
     })))
-    const {rotateFlat, colorScale} = usePlotStore(useShallow(s => ({rotateFlat: s.rotateFlat, colorScale: s.colorScale})))
+    const colorScale = usePlotStore(s => s.colorScale)
     const {analysisMode, analysisDim:axis} = useAnalysisStore(useShallow(s => s))
     const {xArray, yArray} = useDimAxis()
     const {width, height} = useMemo(()=>{
@@ -60,7 +61,7 @@ const FlatBlocks = () => {
     useEffect(()=>()=>{ material.dispose() },[material])
     useEffect(()=>()=>{ geometry.dispose() },[geometry])
   return (
-    <group rotation={[rotateFlat ? -Math.PI/2 : 0, 0, rotateMap ? Math.PI/2 : 0]} scale={[1, (flipY || rotateMap) ? -1 : 1, 1]} >
+    <group rotation={[0, 0, rotateMap ? Math.PI/2 : 0]} scale={getFlatScale(flipY, analysisMode ? axis : null)} >
         <primitive object={mesh} />
     </group>
   )

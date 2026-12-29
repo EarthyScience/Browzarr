@@ -28,9 +28,10 @@ const rippleKey = { current: 0 }  // stable counter, no collision risk
 
 type ExtendedVariant = React.ComponentProps<typeof BaseButton>["variant"] | "pink"
 
-function Button({ className, variant, disableRipple, onPointerDown, children, ...props }:
+function Button({ className, contentClassName, variant, disableRipple, onPointerDown, children, ...props }:
   Omit<React.ComponentProps<typeof BaseButton>, "variant"> & {
     variant?: ExtendedVariant
+    contentClassName?: string  // styles the inner span that lays out the children
     disableRipple?: boolean
   }) {
   const [ripples, setRipples] = React.useState<RippleInfo[]>([])
@@ -58,7 +59,7 @@ function Button({ className, variant, disableRipple, onPointerDown, children, ..
       <span aria-hidden className="pointer-events-none absolute inset-0 z-0">
         {ripples.map(r => <RippleCircle key={r.key} info={r} onDone={k => setRipples(p => p.filter(r => r.key !== k))} />)}
       </span>
-      <span className="relative z-10 inline-flex items-center gap-2">{children}</span>
+      <span className={cn("relative z-10 inline-flex items-center gap-2", contentClassName)}>{children}</span>
     </BaseButton>
   )
 }

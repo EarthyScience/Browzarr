@@ -30,6 +30,7 @@ const NON_VISUAL_KEYS = new Set<string>([
     "maxTextureSize", "max3DTextureSize", "zSlice", "ySlice", "xSlice",
     "fillValue", "coarsen", "kernel", "is360Deg", "maskTexture", "borderTexture",
     "cameraPosition", "camera", "nativeCRS", "destCRS", "overRideCamera", "preProject",
+    "showTransformAxis",
 ])
 
 export const SetKeyFrame = (frame: number) =>{

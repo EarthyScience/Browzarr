@@ -1,7 +1,7 @@
 import { OrbitControls } from '@react-three/drei';
 import React, { useMemo, useRef, useEffect } from 'react';
 import * as THREE from 'three/webgpu';
-import { PointCloud, DataCube, FlatMap, Sphere, CountryBorders, AxisLines, SphereBlocks, FlatBlocks, KeyFramePreviewer, SunDirection } from '@/components/plots';
+import { PointCloud, DataCube, FlatMap, Sphere, CountryBorders, AxisLines, SphereBlocks, FlatBlocks, KeyFramePreviewer, SunDirection, TransformGroup } from '@/components/plots';
 import { Canvas, invalidate, useThree } from '@react-three/fiber';
 import { createDataTexture } from '@/gpu/textures';
 import { useAnalysisStore } from '@/stores/AnalysisStore';
@@ -27,8 +27,8 @@ const TransectNotice = () =>{
   )
 }
 const Orbiter = ({isFlat} : {isFlat  : boolean}) =>{
-  const {resetCamera, useOrtho, displaceFaces, cameraPosition, overRideCamera} = usePlotStore(useShallow(s => ({
-    resetCamera: s.resetCamera, useOrtho: s.useOrtho, displaceFaces: s.displaceFaces, 
+  const {resetCamera, useOrtho, cameraPosition, overRideCamera} = usePlotStore(useShallow(s => ({
+    resetCamera: s.resetCamera, useOrtho: s.useOrtho,
     cameraPosition: s.cameraPosition, overRideCamera: s.overRideCamera
   })))
   const setCameraRef = useImageExportStore(s => s.setCameraRef)
@@ -189,8 +189,7 @@ const Plot = () => {
     to flat or vice-versa causes the app to freeze. So this tells us if the last style
     was a unique projection to know whether or not we should reproject.
     `
-  useEffect(()=>{ // Rotates flat back when changing away
-    usePlotStore.setState({rotateFlat: false})
+  useEffect(()=>{
     const thisUnique = ['sphere','point-cloud'].includes(plotType)
     if ((thisUnique || prevUniqueRep.current != thisUnique) && remapTexture)reproject(); // Reproject if unique unless changing from unique to non-unique. Also only if already remapped
     else if (show && plotType === 'sphere') handleIrregularGrid(); // Irregular grids need their own lookup texture on the sphere. Before show, useDataFetcher handles it
@@ -247,17 +246,14 @@ const Plot = () => {
         dpr={[DPR,DPR]}
       >
         <KeyFramePreviewer/>
-        {show && <CountryBorders/>}
         <ExportCanvas show={show}/>
         {show && <AxisLines />}
-        {plotType == "volume" && show && 
-            <DataCube />
-        }
-        {plotType == "point-cloud" && show &&
-          <>
-            <PointCloud/>
-          </> 
-        }
+        {show && <TransformGroup>
+          <CountryBorders/>
+          {plotType == "volume" && <DataCube />}
+          {plotType == "point-cloud" && <PointCloud/>}
+          {plotType == "flat" && (displaceFaces ? <FlatBlocks /> : <FlatMap />)}
+        </TransformGroup>}
         {plotType == "sphere" && show && 
           <>
             {displaceFaces ? <SphereBlocks /> : <Sphere /> }
@@ -265,11 +261,6 @@ const Plot = () => {
         }
         {show && showSun && <SunDirection />}
         <MemoOrbit isFlat={plotType == "flat"} />
-        {plotType == "flat" && show && <>
-          {!displaceFaces && <FlatMap /> }
-          {displaceFaces && <FlatBlocks />}
-        </>
-        }
       </Canvas>
     </div>
   )

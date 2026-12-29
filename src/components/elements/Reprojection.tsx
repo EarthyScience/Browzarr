@@ -59,12 +59,13 @@ export const Reprojection = () => {
         <div className="space-y-2">
             <Popover open={showRepro} onOpenChange={setShowRepro}>
                 <PopoverTrigger asChild>
-                    <div className='flex items-center justify-between mb-2'>
+                    <div className='flex items-center justify-between'>
                     <ChevronLeft className={`h-4 w-4 transition-transform duration-200 ${
                         showRepro ? '' : 'rotate-180'} z-5`} />
                     <Button
                         variant='secondary'
-                        className="flex items-center flex-grow justify-center gap-2 p-1 h-auto border-solid border-gray border-[1px]"
+                        className="flex items-center flex-grow p-1 h-auto px-4 border-solid border-gray border-[1px]"
+                        contentClassName="w-full justify-between"
                     >
                         Reprojection
                         <Robinson strokeWidth={2} className="size-8" />
