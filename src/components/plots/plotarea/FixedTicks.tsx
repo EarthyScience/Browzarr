@@ -58,7 +58,6 @@ export function FixedTicks({
   const xDimArray = [zArray, yArray, xArray][plotDim]
   const xTickCount = 10;
   const yTickCount = 8;
-
   const xDimSize = xDimArray.length;
   const yDimSize = (valueScales.maxVal-valueScales.minVal)
   //Converts BigInt to DateTime

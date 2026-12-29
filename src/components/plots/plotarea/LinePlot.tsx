@@ -10,7 +10,7 @@ import { useShallow } from 'zustand/shallow'
 import PlotLineOptions from '@/components/layout/LinePlotArea/PlotLineOptions'
 import { IoCloseCircleSharp } from "react-icons/io5";
 import { FaThumbtack } from "react-icons/fa";
-import { useDimAxis } from '@/hooks'
+import { useAxisIndices, useDimAxis } from '@/hooks'
 
 interface pointInfo{
   pointID:[string, number],
@@ -20,9 +20,12 @@ interface pointInfo{
 }
 
 function PointInfo({pointID,pointLoc,showPointInfo, plotUnits}:pointInfo){
-  const {plotDim, axisDimNames, axisDimUnits, transects} = useGlobalStore(
-    useShallow(s => s));
+  const {plotDim, axisDimNames, axisDimUnits, transects} = useGlobalStore(useShallow(s => ({
+    plotDim: s.plotDim, axisDimNames: s.axisDimNames, axisDimUnits: s.axisDimUnits, transects: s.transects
+  })));
   const axisArrays = useDimAxis()
+  const {xIdx, yIdx, zIdx} = useAxisIndices();
+  const axisIdx = [zIdx, yIdx, xIdx][plotDim]
   const axisDimArrays = [axisArrays.zArray, axisArrays.yArray, axisArrays.xArray]
   let pointY = 0;
   let pointX = 0;
@@ -52,7 +55,7 @@ function PointInfo({pointID,pointLoc,showPointInfo, plotUnits}:pointInfo){
         }}
       >
         {`${pointY.toFixed(2)}${plotUnits??''}`}<br/>
-        {`${axisDimNames[plotDim]}: ${parseLoc(pointX,axisDimUnits[plotDim])}       
+        {`${axisDimNames[axisIdx]}: ${parseLoc(pointX,axisDimUnits[axisIdx])}       
         `}
       </div>}
     </>
