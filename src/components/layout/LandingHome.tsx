@@ -30,8 +30,8 @@ class PlotBoundary extends Component<{children: ReactNode}, {crashed: boolean}> 
 }
 
 export function LandingHome() {
-  const {timeSeries, variable} = useGlobalStore(useShallow(s => ({
-      timeSeries: s.timeSeries, variable: s.variable })))
+  const {transects, variable} = useGlobalStore(useShallow(s => ({
+      transects: s.transects, variable: s.variable })))
 
   useEffect(()=>{
     if (process.env.NODE_ENV !== "development") {
@@ -46,7 +46,7 @@ export function LandingHome() {
     <ErrorComponent />
     <Loading />
     {variable && <PlotBoundary key={variable}><Plot /></PlotBoundary>}
-    {Object.keys(timeSeries).length >= 1 && <PlotArea />}
+    {Object.keys(transects).length >= 1 && <PlotArea />}
     </>
   );
 }

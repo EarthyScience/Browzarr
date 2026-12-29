@@ -23,7 +23,7 @@ type StoreState = {
   units: string[];
   remapTexture: THREE.DataTexture | undefined;
   remapBorders: THREE.DataTexture | undefined;
-  timeSeries: Record<string, Record<string, any>>;
+  transects: Record<string, Record<string, any>>;
   strides: number[];
   metadata: Record<string, any> | null;
   zMeta: object[] | undefined;
@@ -70,8 +70,8 @@ type StoreState = {
   setShape: (shape: THREE.Vector3) => void;
   setValueScales: (valueScales: { maxVal: number; minVal: number }[]) => void;
   setUnits: (units: string[]) => void;
-  setTimeSeries: (timeSeries: Record<string, Record<string, any>>) => void;
-  updateTimeSeries: (newEntries: Record<string, Record<string, any>>) => void;
+  setTransects: (transects: Record<string, Record<string, any>>) => void;
+  updateTransects: (newEntries: Record<string, Record<string, any>>) => void;
   setStrides: (strides: number[]) => void;
   setMetadata: (metadata: object | null) => void;
   setZMeta: (zMeta: object[]) => void;
@@ -118,7 +118,7 @@ const createStore = () => create<StoreState>((set, get) => ({
   units: [],
   remapTexture: undefined,
   remapBorders: undefined,
-  timeSeries: {},
+  transects: {},
   strides: [10368,144,1],
   metadata: null,
   zMeta: undefined,
@@ -164,16 +164,16 @@ const createStore = () => create<StoreState>((set, get) => ({
   setShape: (shape) => set({ shape }),
   setValueScales: (valueScales) => set({ valueScales }),
   setUnits: (units) => set({ units }),
-  setTimeSeries: (timeSeries) => set({ timeSeries }),
-  updateTimeSeries: (newEntries) => {
-    const merged = { ...newEntries, ...get().timeSeries  };
+  setTransects: (transects) => set({ transects }),
+  updateTransects: (newEntries) => {
+    const merged = { ...newEntries, ...get().transects  };
 
     // Slice to retain only the last 10 entries
     const limitedEntries = Object.entries(merged).slice(0, 10);
 
-    const limitedTimeSeries = Object.fromEntries(limitedEntries);
+    const limitedTransects = Object.fromEntries(limitedEntries);
 
-    set({ timeSeries: limitedTimeSeries });
+    set({ transects: limitedTransects });
   },
   setStrides: (strides) => set({ strides }),
   setStatus: (status) => set({ status }),

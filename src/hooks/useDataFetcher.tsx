@@ -60,8 +60,8 @@ export const useDataFetcher = () => {
                     }, 0);
                     setMainTextures(undefined);
                 }
-                //----- TimeSeries Cleanup ----//
-                useGlobalStore.setState({timeSeries:{}, dimCoords:{}})
+                //----- Transect Cleanup ----//
+                useGlobalStore.setState({transects:{}, dimCoords:{}})
                 //---- Main Fetch ----//
                 const scalingFactors: number[] = [];
                 const promises: Promise<any>[] = [];

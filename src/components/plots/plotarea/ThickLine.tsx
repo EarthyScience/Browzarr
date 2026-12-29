@@ -28,7 +28,7 @@ interface ThickLineProps {
 }
 
 const ThickLine = ({height, xScale, yScale, pointSetters} : ThickLineProps) => {
-  const timeSeries = useGlobalStore(s => s.timeSeries);
+  const transects = useGlobalStore(s => s.transects);
   const {lineWidth, useLineColor, lineColor, showPoints, lineResolution, useCustomColor} = useGraphStore(useShallow(s => s));
   const {maxVal, minVal} = useValueScales();
   const material = useMemo(()=>createPlotLineMaterial(),[])
@@ -49,11 +49,11 @@ const ThickLine = ({height, xScale, yScale, pointSetters} : ThickLineProps) => {
   const geomObj: Record<string, THREE.BufferGeometry> = {}
   const tempInstances: Record<string, THREE.Vector3[]> = {}
 	const instanceVals: Record<string, number[]> = {}
-    Object.keys(timeSeries).map((val, idx)=>{ 
-      const tempTS = timeSeries[val]['data'] as number[]
-      const normed = tempTS.map((i) => (i - minVal) / (maxVal - minVal))
+    Object.keys(transects).map((val, idx)=>{ 
+      const transectData = transects[val]['data'] as number[]
+      const normed = transectData.map((i) => (i - minVal) / (maxVal - minVal))
 	    instanceVals[val] = normed
-      const size = tempTS.length;
+      const size = transectData.length;
       const xCoords = linspace(-viewWidth,viewWidth,size)
       const points = normed.map((val,idx) => new THREE.Vector3(xCoords[idx], (val-.5)*viewHeight, 5));
       tempInstances[val] = points;
@@ -110,7 +110,7 @@ const ThickLine = ({height, xScale, yScale, pointSetters} : ThickLineProps) => {
       geomObj[val] = geometry
     })
     return {geometries:geomObj, instancePoints:tempInstances, instanceVals }
-  },[timeSeries, lineResolution, minVal, maxVal, viewWidth, viewHeight]) 
+  },[transects, lineResolution, minVal, maxVal, viewWidth, viewHeight]) 
 
   // --- CLEANUP --- //
   useEffect(()=> {return ()=>material.dispose() },[material])
@@ -118,14 +118,14 @@ const ThickLine = ({height, xScale, yScale, pointSetters} : ThickLineProps) => {
   return (
     <>
 		<group>
-      {Object.keys(timeSeries).map((val, idx)=>(
+      {Object.keys(transects).map((val, idx)=>(
         <mesh key={`lineMesh_${idx}`} 
           geometry={geometries[val]} 
           material={material} 
-          userData={{lineColor: new THREE.Vector3(...timeSeries[val].color)}}
+          userData={{lineColor: new THREE.Vector3(...transects[val].color)}}
         />))}
-      {showPoints && Object.keys(timeSeries).map((val, idx)=> 
-        <PlotPoints key={`plotPoints_${idx}`} points={instancePoints[val]} tsID={val} instanceVals={instanceVals[val]} pointSetters={pointSetters} scalers={{xScale,yScale}}/>
+      {showPoints && Object.keys(transects).map((val, idx)=> 
+        <PlotPoints key={`plotPoints_${idx}`} points={instancePoints[val]} transectID={val} instanceVals={instanceVals[val]} pointSetters={pointSetters} scalers={{xScale,yScale}}/>
       )}
 		</group>
 		</>

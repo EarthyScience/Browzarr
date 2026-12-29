@@ -55,9 +55,9 @@ const newToOrig = (origIdx:number, reducedIdx: number | null) => reducedIdx ?
 	: origIdx
 
 const AnalysisOptions = () => {
-	const {plotOn, variable, variables, dimNames, activeIndices, initStore, isFlat, setTimeSeries, setValueScales, setScalingFactors} = useGlobalStore(useShallow(s => ({
+	const {plotOn, variable, variables, dimNames, activeIndices, initStore, isFlat, setTransects, setValueScales, setScalingFactors} = useGlobalStore(useShallow(s => ({
 		plotOn: s.plotOn, variable: s.variable, variables: s.variables, dimNames: s.dimNames, 
-		activeIndices: s.activeIndices, initStore: s.initStore, isFlat: s.isFlat, setTimeSeries: s.setTimeSeries, setValueScales: s.setValueScales, setScalingFactors: s.setScalingFactors})));
+		activeIndices: s.activeIndices, initStore: s.initStore, isFlat: s.isFlat, setTransects: s.setTransects, setValueScales: s.setValueScales, setScalingFactors: s.setScalingFactors})));
 	const previousStore = useRef<string>(initStore)
 	const [incompatible, setIncompatible] = useState(false); 
 	const [operation, setOperation] = useState<string | undefined>(undefined)
@@ -335,7 +335,7 @@ const AnalysisOptions = () => {
 					(['CUMSUM3D', 'Convolution'].includes(operation as string)
 						? null 
 						: newDim))
-                  setTimeSeries({});
+                  setTransects({});
 				  setAnalysisInfo({
 					operation,
 					kernelOp,

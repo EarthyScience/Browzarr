@@ -17,10 +17,10 @@ import { useDataFetcher } from '@/hooks/useDataFetcher';
 import { handleIrregularGrid, reproject } from '@/gpu/textures/ProjectionTexture';
 import * as u from '@/gpu/tsl/utils/uniforms'
 const TransectNotice = () =>{
-  const selectTS = usePlotStore(s => s.selectTS)
+  const selectTransect = usePlotStore(s => s.selectTransect)
   return (
     <>
-    {selectTS && <div className="transect-notice">
+    {selectTransect && <div className="transect-notice">
       Transect Select Mode
     </div>}
     </>

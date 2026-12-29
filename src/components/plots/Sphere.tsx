@@ -4,7 +4,7 @@ import { useGlobalStore } from '@/stores/GlobalStore';
 import { usePlotStore } from '@/stores/PlotStore';
 import { useDimAxis } from '@/hooks';
 import { useCoordBounds } from '@/hooks/useCoordBounds';
-import { GetTimeSeries, parseUVCoords } from '@/lib/helpers';
+import { GetTransect, parseUVCoords } from '@/lib/helpers';
 import { useMemo, useEffect } from 'react';
 import * as THREE from 'three';
 import { useShallow } from 'zustand/shallow';
@@ -21,13 +21,13 @@ function XYZtoRemap(xyz : THREE.Vector3, latBounds: number[], lonBounds : number
 
 export const Sphere = () => {
     const { dimNames, dimUnits, flipY,
-          setPlotDim,updateDimCoords, updateTimeSeries} = useGlobalStore(useShallow(s => ({
+          setPlotDim,updateDimCoords, updateTransects} = useGlobalStore(useShallow(s => ({
             dimNames: s.dimNames, dimUnits: s.dimUnits, flipY: s.flipY, 
-            setPlotDim: s.setPlotDim, updateDimCoords: s.updateDimCoords, updateTimeSeries: s.updateTimeSeries
+            setPlotDim: s.setPlotDim, updateDimCoords: s.updateDimCoords, updateTransects: s.updateTransects
           })))
-    const { selectTS, sphereResolution, interpPixels, colorScale,
+    const { selectTransect, sphereResolution, interpPixels, colorScale,
       getColorIdx, incrementColorIdx} = usePlotStore(useShallow(s => ({
-        selectTS: s.selectTS, sphereResolution: s.sphereResolution, interpPixels: s.interpPixels, colorScale: s.colorScale,
+        selectTransect: s.selectTransect, sphereResolution: s.sphereResolution, interpPixels: s.interpPixels, colorScale: s.colorScale,
          getColorIdx: s.getColorIdx, incrementColorIdx: s.incrementColorIdx
       }))) 
     const {xArray, yArray, zArray} = useDimAxis();
@@ -42,27 +42,27 @@ export const Sphere = () => {
       return mat;
     },[shaderMaterial])
     const {lonBounds, latBounds} = useCoordBounds()
-    function HandleTimeSeries(event: THREE.Intersection){
+    function HandleTransect(event: THREE.Intersection){
         const point = event.point.normalize();
         const uv = XYZtoRemap(point, latBounds, lonBounds);
         uv.y = flipY ? 1 - uv.y : uv.y;
         const normal = new THREE.Vector3(0,0,1)
-        const tempTS = GetTimeSeries({uv,normal})
+        const transectData = GetTransect({uv,normal})
         setPlotDim(0) //I think this 2 is only if there are 3-dims. Need to rework the logic
         const coordUV = parseUVCoords({normal:normal,uv})
         let dimCoords = coordUV.map((val,idx)=>val ? dimSlices[idx][Math.round(val*dimSlices[idx].length)] : null)
         const thisDimNames = dimNames.filter((_,idx)=> dimCoords[idx] !== null)
         const thisDimUnits = dimUnits.filter((_,idx)=> dimCoords[idx] !== null)
         dimCoords = dimCoords.filter(val => val !== null)
-        const tsID = `${dimCoords[0]}_${dimCoords[1]}`
-        const tsObj = {
+        const transectID = `${dimCoords[0]}_${dimCoords[1]}`
+        const transect = {
           color: evaluateColorMap(getColorIdx() / 10, 'Paired'),
-          data: tempTS,
+          data: transectData,
           normal,
           uv,
         }
         incrementColorIdx();
-        updateTimeSeries({ [tsID] : tsObj})
+        updateTransects({ [transectID] : transect})
         const dimObj = {
           first:{
             name:thisDimNames[0],
@@ -78,7 +78,7 @@ export const Sphere = () => {
             units:dimUnits[0]
           }
         }
-        updateDimCoords({[tsID] : dimObj})
+        updateDimCoords({[transectID] : dimObj})
       }
 	// --- CLEANUP --- //
 	useEffect(()=>()=>{ shaderMaterial.dispose() },[shaderMaterial])
@@ -87,7 +87,7 @@ export const Sphere = () => {
   return (
     <group scale={[1, 1, 1]}>
       <SquareMeshes />
-      <mesh renderOrder={1} geometry={geometry} material={shaderMaterial} onClick={e=>selectTS && HandleTimeSeries(e)}/>
+      <mesh renderOrder={1} geometry={geometry} material={shaderMaterial} onClick={e=>selectTransect && HandleTransect(e)}/>
       <mesh renderOrder={0} geometry={geometry} material={backMaterial} />
     </group>
   )

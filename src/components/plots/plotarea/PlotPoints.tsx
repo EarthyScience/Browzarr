@@ -13,7 +13,7 @@ interface pointSetters{
   setShowPointInfo:React.Dispatch<React.SetStateAction<boolean>>,
 }
 
-function PlotPoints({ points, tsID, instanceVals, pointSetters, scalers }: { points: THREE.Vector3[]; tsID: string, instanceVals:number[], pointSetters:pointSetters; scalers:{xScale:number,yScale:number} }) {
+function PlotPoints({ points, transectID, instanceVals, pointSetters, scalers }: { points: THREE.Vector3[]; transectID: string, instanceVals:number[], pointSetters:pointSetters; scalers:{xScale:number,yScale:number} }) {
   const ref = useRef<THREE.InstancedMesh | null>(null);
   const count = points.length;
   const lastID = useRef<number | null>(null);
@@ -22,16 +22,16 @@ function PlotPoints({ points, tsID, instanceVals, pointSetters, scalers }: { poi
   const [zoom,setZoom] = useState<number>(1);
   const {pointColor, pointSize, useCustomPointColor} = useGraphStore(useShallow(s => s))
   const {xScale, yScale} = scalers;
-  const {timeSeries} = useGlobalStore(useShallow(s => s))
+  const {transects} = useGlobalStore(useShallow(s => s))
   const valueRange = usePlotStore(s => s.valueRange)
-  const [r, g, b] = timeSeries[tsID]['color']
+  const [r, g, b] = transects[transectID]['color']
   const {resolvedTheme} = useTheme()
   const colorScaler = resolvedTheme == "light" 
       ? 1/300
       : 1/200
   const geometry = useMemo(() => new THREE.SphereGeometry(pointSize), [pointSize])
   const material = useMemo(()=> new THREE.MeshBasicMaterial({color: new THREE.Color()
-      .setRGB(r*colorScaler, g*colorScaler, b*colorScaler).convertSRGBToLinear()}),[pointColor, useCustomPointColor, timeSeries, colorScaler])  // It was converting to sRGB colorspace while the line shader uses linear
+      .setRGB(r*colorScaler, g*colorScaler, b*colorScaler).convertSRGBToLinear()}),[pointColor, useCustomPointColor, transects, colorScaler])  // It was converting to sRGB colorspace while the line shader uses linear
 
   useEffect(() => {
     if (!ref.current) return
@@ -84,7 +84,7 @@ function PlotPoints({ points, tsID, instanceVals, pointSetters, scalers }: { poi
       ref.current.setMatrixAt(e.instanceId, dummy.matrix);
       ref.current.instanceMatrix.needsUpdate = true;
       setreRender((x) => !x);
-      setPointID([tsID, e.instanceId])
+      setPointID([transectID, e.instanceId])
       setPointLoc([e.clientX,e.clientY])
       setShowPointInfo(true)
     }

@@ -89,7 +89,7 @@ function normalToScale(normal:THREE.Vector3, ratios:{depthRatio:number, aspectRa
 }
 
 export const SquareMeshes = () => {
-	const {timeSeries, dataShape, shape, flipY} = useGlobalStore(useShallow(s => s))
+	const {transects, dataShape, shape, flipY} = useGlobalStore(useShallow(s => s))
 	const {plotType} = usePlotStore(useShallow(s => s))
 	const {lonBounds, latBounds} = useCoordBounds()
 	const {xIdx, yIdx} = useAxisIndices()
@@ -101,8 +101,8 @@ export const SquareMeshes = () => {
 		const normedYExtent = (latBounds[1]-latBounds[0])/180
 		const isSphere = plotType == "sphere";
 		const aspect = shape.y/shape.x;
-		for (const [_tsID, tsObj] of Object.entries(timeSeries)){
-			const {normal, uv, color} = tsObj
+		for (const [_transectID, transect] of Object.entries(transects)){
+			const {normal, uv, color} = transect
 			if (normal.z != 1) break; // It should never be, but just in case, flat versions only do time. Skip all of these.
 			let geometry = new THREE.PlaneGeometry(1, 1)
 			// Color from 0-255 to 0-1 range
@@ -137,7 +137,7 @@ export const SquareMeshes = () => {
 			meshes.push(mesh)
 		}
 		return meshes
-	}, [timeSeries, plotType, latBounds, lonBounds])
+	}, [transects, plotType, latBounds, lonBounds])
 	useEffect(() => {
 		return () => {
 			meshes.forEach(mesh => {
@@ -155,7 +155,7 @@ export const SquareMeshes = () => {
 }
 
 export const ColumnMeshes = () => {
-	const {timeSeries, dataShape, remapTexture} = useGlobalStore(useShallow(s => s))
+	const {transects, dataShape, remapTexture} = useGlobalStore(useShallow(s => s))
 	const {plotType} = usePlotStore(useShallow(s => s))
 	const {xIdx, yIdx, zIdx} = useAxisIndices()
 	const meshes: THREE.Mesh[] = useMemo(()=>{
@@ -170,8 +170,8 @@ export const ColumnMeshes = () => {
 		const zSteps = dataShape[zIdx];
 		const aspectRatio = ySteps/xSteps; // This is not aspect ratio
 		const depthRatio = zSteps/originalXSteps;
-		for (const [_tsID, tsObj] of Object.entries(timeSeries)){
-			const {normal, uv, color} = tsObj
+		for (const [_transectID, transect] of Object.entries(transects)){
+			const {normal, uv, color} = transect
 			const position = normalToPos(uv, normal, {aspectRatio,depthRatio}, {xSteps, ySteps, zSteps})
 			const meshScale = normalToScale(normal, {aspectRatio, depthRatio}, {xSteps, ySteps, zSteps})
 			const thisColor = color.map((c: number) => Math.pow((c/255), 2.2)) // Gamma correct the color
@@ -184,7 +184,7 @@ export const ColumnMeshes = () => {
 		}
 		return meshes
 
-	},[timeSeries, plotType])
+	},[transects, plotType])
 	useEffect(() => {
 		return () => {
 			meshes.forEach(mesh => {

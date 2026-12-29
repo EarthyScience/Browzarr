@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { useMemo, useEffect, useRef } from 'react';
-import { parseUVCoords, getUnitAxis, GetTimeSeries, GetCurrentArray, getCRSTimeSeries } from '@/lib/helpers';
+import { parseUVCoords, getUnitAxis, GetTransect, GetCurrentArray, getCRSTransect } from '@/lib/helpers';
 import { sampleCRS } from '@/gpu/textures/ProjectionUtils';
 import { useAnalysisStore } from '@/stores/AnalysisStore';
 import { useGlobalStore } from '@/stores/GlobalStore';
@@ -66,37 +66,37 @@ const UpdateUVs = (
 export const UVCube = ( {scale} : {scale?:THREE.Vector3} )=>{
 
   const {shape, dataShape, axisDimNames,axisDimUnits, remapTexture, flipY,
-    setTimeSeries,setPlotDim,setDimCoords, updateTimeSeries, 
+    setTransects,setPlotDim,setDimCoords, updateTransects, 
     updateDimCoords} = useGlobalStore(useShallow(s =>({
       shape: s.shape, axisDimNames: s.axisDimNames, axisDimUnits: s.axisDimUnits, dataShape: s.dataShape,
-      remapTexture: s.remapTexture, flipY: s.flipY, setTimeSeries: s.setTimeSeries, setPlotDim: s.setPlotDim, setDimCoords: s.setDimCoords,
-      updateTimeSeries: s.updateTimeSeries, updateDimCoords: s.updateDimCoords
+      remapTexture: s.remapTexture, flipY: s.flipY, setTransects: s.setTransects, setPlotDim: s.setPlotDim, setDimCoords: s.setDimCoords,
+      updateTransects: s.updateTransects, updateDimCoords: s.updateDimCoords
     })))
   const {analysisMode, analysisArray} = useAnalysisStore(useShallow(s => s))
   const {xArray, yArray, zArray} = useDimAxis();
   const allAxis = [zArray, yArray, xArray];
-  const {selectTS, xRange, yRange, zRange,getColorIdx, incrementColorIdx} = usePlotStore(useShallow(s =>({
-    selectTS: s.selectTS, xRange: s.xRange, yRange: s.yRange, zRange: s.zRange,
+  const {selectTransect, xRange, yRange, zRange,getColorIdx, incrementColorIdx} = usePlotStore(useShallow(s =>({
+    selectTransect: s.selectTransect, xRange: s.xRange, yRange: s.yRange, zRange: s.zRange,
     getColorIdx: s.getColorIdx, incrementColorIdx: s.incrementColorIdx
   })))
 
   const lastNormal = useRef<number | null>( 0 )
 	
-  function HandleTimeSeries(event: THREE.Intersection){
+  function HandleTransect(event: THREE.Intersection){
     const uv = event.uv!;
-    const timeUV = new THREE.Vector2().copy(uv); // Need this to flipY if necessary
+    const transectUV = new THREE.Vector2().copy(uv); // Need this to flipY if necessary
     const normal = event.normal!;
     let newUV: THREE.Vector2 | undefined;
     let crsStrip;
     if (remapTexture){ // Get new UV if reprojected and along z Axis
-      if (Math.abs(normal.z) > 0.5){ // If its along the Z just grab the full timeseries at new UV
+      if (Math.abs(normal.z) > 0.5){ // If its along the Z just grab the full transect at new UV
         const [thisUV, isValid] = sampleCRS(remapTexture, uv.x, flipY ? 1-uv.y: uv.y) // Weird double flippiing of UVs with flipY. Has something to do with how projected data is done. 
         if (flipY) thisUV.y = 1-thisUV.y
         if (isValid) newUV = thisUV;
         else{
           return;
         } 
-      } else if (Math.abs(normal.x) > 0.5){ // If along Either X or y, we need a new function to resample the timeseries into the new CRS
+      } else if (Math.abs(normal.x) > 0.5){ // If along Either X or y, we need a new function to resample the transect into the new CRS
         crsStrip = getCRSStrip(remapTexture, uv.y, true)
       } else {
         crsStrip = getCRSStrip(remapTexture, uv.x, false)
@@ -105,15 +105,15 @@ export const UVCube = ( {scale} : {scale?:THREE.Vector3} )=>{
     }
     const dimAxis = getUnitAxis(normal);
     if (dimAxis != lastNormal.current){
-      setTimeSeries({}); //Clear timeseries if new axis
+      setTransects({}); //Clear transects if new axis
       setDimCoords({});
     }
     lastNormal.current = dimAxis;
     const coordUV = parseUVCoords({normal:normal,uv})
-    timeUV.y = flipY ? 1 - uv.y : uv.y;
-    let tempTS;
-    if ( crsStrip) tempTS = getCRSTimeSeries(analysisMode ? analysisArray : GetCurrentArray(), {uv, normal}, dataShape, crsStrip)
-    else tempTS = GetTimeSeries({ uv: newUV ?? timeUV, normal })
+    transectUV.y = flipY ? 1 - uv.y : uv.y;
+    let transectData;
+    if ( crsStrip) transectData = getCRSTransect(analysisMode ? analysisArray : GetCurrentArray(), {uv, normal}, dataShape, crsStrip)
+    else transectData = GetTransect({ uv: newUV ?? transectUV, normal })
     const plotDim = (normal.toArray()).map((val, idx) => {
       if (Math.abs(val) > 0) {
         return idx;
@@ -125,15 +125,15 @@ export const UVCube = ( {scale} : {scale?:THREE.Vector3} )=>{
     const thisDimNames = axisDimNames.filter((_,idx)=> dimCoords[idx] !== null)
     const thisDimUnits = axisDimUnits.filter((_,idx)=> dimCoords[idx] !== null)
     dimCoords = dimCoords.filter(val => val !== null)
-    const tsID = `${dimCoords[0]}_${dimCoords[1]}`
-    const tsObj = {
+    const transectID = `${dimCoords[0]}_${dimCoords[1]}`
+    const transect = {
       color: evaluateColorMap(getColorIdx() / 10, 'Paired'),
       normal,
       uv,
       newUV, // Delete this if never solve moving between projections. ATM is redundant
-      data: tempTS
+      data: transectData
     }
-    updateTimeSeries({ [tsID] : tsObj})
+    updateTransects({ [transectID] : transect})
     incrementColorIdx();
     const dimObj = {
       first:{
@@ -150,11 +150,11 @@ export const UVCube = ( {scale} : {scale?:THREE.Vector3} )=>{
         units:axisDimUnits[2-plotDim[0]] ?? ''
       }
     }
-    updateDimCoords({[tsID] : dimObj})
+    updateDimCoords({[transectID] : dimObj})
   }
 
   useEffect(()=>{
-    useGlobalStore.setState({timeSeries:{}, dimCoords:{}})
+    useGlobalStore.setState({transects:{}, dimCoords:{}})
   },[remapTexture])
 
   const {geometry, position} = useMemo(() => {
@@ -193,8 +193,8 @@ export const UVCube = ( {scale} : {scale?:THREE.Vector3} )=>{
         scale={scale??shape} 
         onClick={(e) => {
           e.stopPropagation();
-          if (e.intersections.length > 0 && selectTS) {
-            HandleTimeSeries(e.intersections[0]);
+          if (e.intersections.length > 0 && selectTransect) {
+            HandleTransect(e.intersections[0]);
           }
         }}
       >

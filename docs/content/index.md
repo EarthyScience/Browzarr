@@ -152,7 +152,7 @@ Explore your data in different ways
   to: /menus/plot-types
   ---
   #title
-  Plot [time series]{.text-primary}
+  Plot [transects]{.text-primary}
   #description
   Select any pixel in any direction and plot its values over time.
   :::
