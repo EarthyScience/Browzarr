@@ -18,7 +18,7 @@ export const useDimAxis = () => {
 
         return {
             zArray,
-            yArray: (flipY ? yArray.toReversed() : yArray),
+            yArray: (flipY ? yArray?.toReversed() : yArray),
             xArray
         }
     },[axisDimArrays,zSlice,ySlice,xSlice, zIdx, yIdx, xIdx, flipY])
