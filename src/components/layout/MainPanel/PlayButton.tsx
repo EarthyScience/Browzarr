@@ -1,5 +1,5 @@
 "use client";
-import { useCacheStore } from '@/stores/CacheStore';
+import { setZRange } from '@/data/zarr/setZRange';
 import { useGlobalStore } from '@/stores/GlobalStore';
 import { usePlotStore } from '@/stores/PlotStore';
 import { useZarrStore } from '@/stores/ZarrStore';
@@ -97,8 +97,8 @@ const PlayInterFace = ({visible, setKeepOpen, setShowSelf}:{visible : boolean, s
   const {axisDimArrays, dimUnits, zMeta, variable} = useGlobalStore(useShallow(s => ({
     axisDimArrays: s.axisDimArrays, dimUnits: s.dimUnits, zMeta: s.zMeta, variable: s.variable
   })))
-  const {reFetch, setZSlice, ReFetch} = useZarrStore(useShallow(s => ({
-    reFetch: s.reFetch, setZSlice: s.setZSlice, ReFetch: s.ReFetch
+  const {reFetch, ReFetch} = useZarrStore(useShallow(s => ({
+    reFetch: s.reFetch, ReFetch: s.ReFetch
   })))
 
   const intervalRef = useRef<NodeJS.Timeout | null>(null)
@@ -120,23 +120,20 @@ const PlayInterFace = ({visible, setKeepOpen, setShowSelf}:{visible : boolean, s
   }, [zArray, zSlice, zLength, coarsen, kernel.kernelDepth])
 
   // CHUNK INFO
-  const [chunkTimeLength, chunkDivWidth, chunkSize] = useMemo(()=>{
-    const meta = (zMeta as {name : string, chunks:number[], chunkSize:number}[])?.find(e => e.name === variable)
+  const [chunkTimeLength, chunkDivWidth] = useMemo(()=>{
+    const meta = (zMeta as {name : string, chunks:number[]}[])?.find(e => e.name === variable)
     if(meta && meta.chunks) {
       const chunkTimeSize = meta.chunks[zIdx] ?? meta.chunks[meta.chunks.length - 3]
       const tempWidth = (chunkTimeSize / zLength) * 100
-      const chunkSize = meta.chunkSize
-      return [chunkTimeSize, tempWidth, chunkSize]
+      return [chunkTimeSize, tempWidth]
     }
-    return [0,0, 1]
+    return [0,0]
   }, [zMeta, variable, zLength, zIdx])
   
-  function AdjustCacheSize(){
-    const {maxSize, setMaxSize, cache} = useCacheStore.getState()
-    const currentSize = cache.totalSize
-    if ((currentSize+chunkSize) > maxSize ){
-      setMaxSize(maxSize + chunkSize)
-    }
+  function grabRange(start: number, end: number){
+    setZRange(zIdx, [start, end])
+    setKeepOpen(true)
+    ReFetch()
   }
   // ANIMATION LOOP
   useEffect(() => {
@@ -200,12 +197,7 @@ const PlayInterFace = ({visible, setKeepOpen, setShowSelf}:{visible : boolean, s
             variant='secondary'
             size='sm'
             className={`cursor-pointer ${zSlice[0] === 0 ? "invisible" : null}`}
-            onClick={() => {
-              setZSlice([Math.max(zSlice[0] - chunkTimeLength, 0), zSlice[1]])
-              setKeepOpen(true)
-              AdjustCacheSize()
-              ReFetch()
-            }}
+            onClick={() => grabRange(Math.max(zSlice[0] - chunkTimeLength, 0), zSlice[1] ?? zLength)}
             onPointerOver={() => setShowPrevChunk(true)}
             onPointerLeave={() => setShowPrevChunk(false)}
           >
@@ -219,10 +211,7 @@ const PlayInterFace = ({visible, setKeepOpen, setShowSelf}:{visible : boolean, s
             className={`cursor-pointer ${!zSlice[1] || zSlice[1] === zLength? "invisible" : null}`}
             onClick={() => {
               if (zSlice[1] === null) return
-              setZSlice([zSlice[0], Math.min(zSlice[1] + chunkTimeLength, zLength)])
-              setKeepOpen(true)
-              AdjustCacheSize()
-              ReFetch()
+              grabRange(zSlice[0], Math.min(zSlice[1] + chunkTimeLength, zLength))
             }}
             onPointerOver={() => setShowNextChunk(true)}
             onPointerLeave={() => setShowNextChunk(false)}
