@@ -70,28 +70,29 @@ const FlatMap = () => {
         const readArray = (variable?: string) => isFlat ? GetCurrentArray(undefined, variable) : GetCurrentSlice(zChunk, undefined, variable)
         return bivariate ? [readArray(), readArray(variable2)] : [readArray()]
     }, [analysisMode, analysisArray, bivariate, variable2, isFlat, zChunk])
-
     const handleMove = useCallback((e: ThreeEvent<PointerEvent>) => {
-        const pointerUV = e.uv;
-        if (!pointerUV) return;
-        let uv = pointerUV;
-        setLoc([e.clientX, e.clientY]);
-        if (remapTexture){
-          const [thisUV, isValid] = sampleCRS(remapTexture, uv.x, uv.y)
-          uv = thisUV;
-          if (!isValid){
-            vals.current = [NaN];
-            coords.current = [thisUV.y,thisUV.x]
-            return;
-          }
-        }
+		const pointerUV = e.uv;
+		if (!pointerUV) return;
+		let uv = pointerUV;
+		setLoc([e.clientX, e.clientY]);
+		if (remapTexture){
+		const [thisUV, isValid] = sampleCRS(remapTexture, uv.x, uv.y)
+		uv = thisUV;
+		if (!isValid){
+			vals.current = [NaN];
+			coords.current = [thisUV.y,thisUV.x]
+			return;
+		}
+		}
 		// When remapped, xArray/yArray hold the projected ticks, not the data grid
 		const [ySize, xSize] = remapTexture ? dataShape.slice(-2) : [yArray.length, xArray.length]
 		const zOffset = isFlat ? 0 : analysisMode ? Math.floor(zArray.length * animProg) : zElement - zStart
 		const dataIdx = xSize * Math.floor(uv.y * ySize) + Math.floor(uv.x * xSize) + zOffset * xSize * ySize
 		vals.current = sampleArrays.map(array => transferFunc(array ? array[dataIdx] : 0))
 		const xId = Math.floor(pointerUV.x * xArray.length)
-		const yId = Math.floor(pointerUV.y * yArray.length)
+		const yId = flipY	
+			? Math.floor(yArray.length - (pointerUV.y * yArray.length))
+			: Math.floor(pointerUV.y * yArray.length)
 		coords.current = rotateMap ? [yArray[yId], xArray[xId]] : [xArray[xId], yArray[yId]]
     }, [sampleArrays, remapTexture, dataShape, xArray, yArray, zArray, analysisMode, transferFunc, isFlat, animProg, rotateMap, zElement, zStart])
     // ----- TRANSECTS ----- //
