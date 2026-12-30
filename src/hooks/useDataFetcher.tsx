@@ -39,29 +39,29 @@ export const useDataFetcher = () => {
     const arrayGetter = useGT ? getRasterData : GetArray
     useEffect(() => {
         if (variable) {
-            // Could remove this. But I think it looks better to just wipe then have an empty texture.
-            // ---- RESET STATES ---- //
-            setShow(false);
-            setUseF16Textures(false);
-            // Keep URL-provided crs through the reset when preprojecting
+            const { pendingChunk, currentChunks, arraySize } = useZarrStore.getState();
+            const { strides, dataShape, shape, valueScales: previousScales } = useGlobalStore.getState();
             const {nativeCRS: urlNativeCRS, destCRS: urlDestCRS} = usePlotStore.getState();
-            usePlotStore.setState({nativeCRS:undefined, destCRS:undefined})
-            useGlobalStore.setState({remapTexture: undefined, remapBorders:undefined, });
-            // ---- FETCH DATA ---- //
-            try {
-                //---- Texture Cleanup ----//
-                if (mainTextures) {
-                    const oldTextures = mainTextures;
-                    setTimeout(() => {
-                        oldTextures.forEach((tex) => {
-                            tex.dispose();
-                            if (tex.source) (tex.source as any).data = null;
-                        });
-                    }, 0);
-                    setMainTextures(undefined);
+            let active = true;
+            const fail = (error: unknown) => {
+                if (!active) return;
+                active = false;
+                if (pendingChunk) {
+                    useZarrStore.setState({ pendingChunk: null, currentChunks, arraySize });
+                    useGlobalStore.setState({ strides, dataShape, shape, valueScales: previousScales });
                 }
-                //----- TimeSeries Cleanup ----//
-                useGlobalStore.setState({timeSeries:{}, dimCoords:{}})
+                setStatus(null);
+                useErrorStore.getState().setCustomError(`Failed to load data: ${error instanceof Error ? error.message : error}`);
+            };
+            if (!pendingChunk) {
+                setShow(false);
+                setUseF16Textures(false);
+                usePlotStore.setState({nativeCRS:undefined, destCRS:undefined})
+                useGlobalStore.setState({remapTexture: undefined, remapBorders:undefined, timeSeries:{}, dimCoords:{}})
+                // The mainTextures effect disposes the previous set after replacement.
+                if (mainTextures) setMainTextures(undefined);
+            }
+            try {
                 //---- Main Fetch ----//
                 const scalingFactors: number[] = [];
                 const promises: Promise<any>[] = [];
@@ -74,6 +74,7 @@ export const useDataFetcher = () => {
 
                 ));
                 promises.push(arrayGetter().then((result) => {
+                    if (!active) return;
                     setDataShape(result.shape);
                     const shape = result.shape.filter((val) => val != 1);
                     const activeIndices = result.indices.filter((_, idx) => result.shape[idx] != 1);
@@ -99,6 +100,7 @@ export const useDataFetcher = () => {
                 const units: string[] = []
                 
                 promises.push(GetAttributes(variable).then((result) => {
+                    if (!active) return;
                     setMetadata(result);
                     setStableMetadata(result);
                     units[0] = result.units;
@@ -109,6 +111,7 @@ export const useDataFetcher = () => {
 
                 //---- DimInfo ----//
                 promises.push(GetDimInfo(variable).then((arrays) => {
+                    if (!active) return;
                     let { dimArrays, dimUnits, dimNames } = arrays;
                     useGlobalStore.setState({dimArrays, dimNames, dimUnits, 
                         axisDimArrays: dimArrays, axisDimNames: dimNames, axisDimUnits: dimUnits});
@@ -119,14 +122,25 @@ export const useDataFetcher = () => {
                     setFlipY(shouldFlip);   
                 }))
                 Promise.all(promises).then(async () =>{
+                    if (!active) return;
                     try{
-                        await parseExtent();
+                        if (!pendingChunk) await parseExtent();
                     } catch{}
+                    if (!active) return;
                     setValueScales(valueScales)
                     setStatus("Building textures...");
                     await yieldToPaint();
-                    await createDataTexture();
-                    if (preProject) {
+                    if (!active) return;
+                    await createDataTexture(() => active);
+                    if (!active) return;
+                    if (pendingChunk) {
+                        const ndSlices = useZarrStore.getState().ndSlices.slice();
+                        const [zDim] = useGlobalStore.getState().activeIndices;
+                        ndSlices[zDim] = pendingChunk.slice;
+                        usePlotStore.setState({ zSlice: pendingChunk.slice, animProg: 0 });
+                        useZarrStore.setState({ ndSlices, zSlice: pendingChunk.slice, pendingChunk: null });
+                        useGlobalStore.setState({ timeSeries: {}, dimCoords: {} });
+                    } else if (preProject) {
                         usePlotStore.setState({
                             nativeCRS: urlNativeCRS ?? usePlotStore.getState().nativeCRS,
                             destCRS: urlDestCRS,
@@ -140,14 +154,16 @@ export const useDataFetcher = () => {
                     setUnits(units)
                     setScalingFactors(scalingFactors)
                     await yieldToPaint();
-                }).catch(error => {
-                    setStatus(null);
-                    useErrorStore.getState().setCustomError(`Failed to load data: ${error?.message ?? error}`);
-                });
+                }).catch(fail);
             } catch (error) {
-                setStatus(null);
-                return;
+                fail(error);
             }
+            return () => {
+                active = false;
+                if (pendingChunk && useZarrStore.getState().pendingChunk === pendingChunk) {
+                    useZarrStore.setState({ pendingChunk: null });
+                }
+            };
         } else {
             setMetadata(null);
         }

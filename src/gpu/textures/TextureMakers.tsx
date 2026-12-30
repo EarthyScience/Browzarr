@@ -60,7 +60,7 @@ export async function handleCoarse(){
 	}
 }
 
-async function StoreData(parts: (TypedArray | TypedArrayBufferLike)[], valueScales: {maxVal: number, minVal: number}, useF16=false){
+async function StoreData(parts: (TypedArray | TypedArrayBufferLike)[], valueScales: {maxVal: number, minVal: number}, useF16=false, isCurrent = () => true){
 	const { setTextureData } = useGlobalStore.getState()
 	const pool = getPool();
 	// Offsets must be read before dispatch, since transferring detaches each part
@@ -71,6 +71,7 @@ async function StoreData(parts: (TypedArray | TypedArrayBufferLike)[], valueScal
 	const results = await Promise.all(parts.map(part =>
 		pool.dispatch("textureData", {array: part as Float16Array, valueScales, useF16}, [part.buffer])
 	));
+	if (!isCurrent()) return;
 	// Stitch the converted parts back into one array
 	const textureData = useF16 ? new Uint16Array(total) : new Uint8Array(total);
 	results.forEach(({textureData: part}, i) => textureData.set(part, offsets[i]));
@@ -129,14 +130,15 @@ export function CreateTexture(shape: number[], data?: Uint8Array | Uint16Array, 
   }
 }
 
-export async function createDataTexture(){
+export async function createDataTexture(isCurrent = () => true){
   const { dataShape, bivariate, valueScales, useF16Textures, setMainTextures} = useGlobalStore.getState();
   if (bivariate){
     storeBivariate(valueScales, useF16Textures);
   }
   else{
     const dataArray = GetCurrentArray(undefined, undefined, true);
-    await StoreData(splitForWorkers(dataArray as Float16Array), valueScales[0], useF16Textures);
+    await StoreData(splitForWorkers(dataArray as Float16Array), valueScales[0], useF16Textures, isCurrent);
+    if (!isCurrent()) return;
   }
   const textures = CreateTexture(dataShape, undefined, useF16Textures);
   if (textures) u.setMapTextures(textures); 
