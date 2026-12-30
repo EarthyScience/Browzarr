@@ -14,7 +14,7 @@ import { SquareMeshes } from './TransectMeshes';
 function XYZtoRemap(xyz : THREE.Vector3, latBounds: number[], lonBounds : number[]){
     const lon = -Math.atan2(xyz.z,xyz.x)
     const lat = Math.asin(xyz.y);
-    const u = (lon - lonBounds[0])/(lonBounds[1]-lonBounds[0])
+    const u = THREE.MathUtils.euclideanModulo(lon - lonBounds[0], 2*Math.PI)/(lonBounds[1]-lonBounds[0]) // Wrapped like giveUV in the shader
     const v = (lat - latBounds[0])/(latBounds[1]-latBounds[0])
     return new THREE.Vector2(u,v)
 }
@@ -45,9 +45,10 @@ export const Sphere = () => {
     function HandleTransect(event: THREE.Intersection){
         const point = event.point.normalize();
         const uv = XYZtoRemap(point, latBounds, lonBounds);
-        uv.y = flipY ? 1 - uv.y : uv.y;
+        if (uv.x > 1 || uv.y < 0 || uv.y > 1) return; // Clicked outside the data
         const normal = new THREE.Vector3(0,0,1)
         const transectData = GetTransect({uv,normal})
+        uv.y = flipY ? 1 - uv.y : uv.y; // Only the labels and markers need the flip. latBounds are already reversed
         setPlotDim(0) //I think this 2 is only if there are 3-dims. Need to rework the logic
         const coordUV = parseUVCoords({normal:normal,uv})
         let dimCoords = coordUV.map((val,idx)=>val ? dimSlices[idx][Math.round(val*dimSlices[idx].length)] : null)
