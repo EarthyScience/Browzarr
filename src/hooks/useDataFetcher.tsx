@@ -46,7 +46,7 @@ export const useDataFetcher = () => {
             // Keep URL-provided crs through the reset when preprojecting
             const {nativeCRS: urlNativeCRS, destCRS: urlDestCRS} = usePlotStore.getState();
             usePlotStore.setState({nativeCRS:undefined, destCRS:undefined})
-            useGlobalStore.setState({remapTexture: undefined, remapBorders:undefined, });
+            useGlobalStore.setState({remapTexture: undefined, remapBorders:undefined, isReprojected: false});
             // ---- FETCH DATA ---- //
             try {
                 //---- Texture Cleanup ----//

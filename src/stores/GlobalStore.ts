@@ -23,6 +23,7 @@ type StoreState = {
   units: string[];
   remapTexture: THREE.DataTexture | undefined;
   remapBorders: THREE.DataTexture | undefined;
+  isReprojected: boolean; // Stays true on the sphere, where the reprojection is only suspended
   transects: Record<string, Record<string, any>>;
   strides: number[];
   metadata: Record<string, any> | null;
@@ -118,6 +119,7 @@ const createStore = () => create<StoreState>((set, get) => ({
   units: [],
   remapTexture: undefined,
   remapBorders: undefined,
+  isReprojected: false,
   transects: {},
   strides: [10368,144,1],
   metadata: null,

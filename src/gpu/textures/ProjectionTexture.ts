@@ -23,6 +23,7 @@ export function clearProjectionData(){
      useGlobalStore.setState({
         remapTexture: undefined,
         remapBorders: undefined,
+        isReprojected: false,
      })
      usePlotStore.setState({
         nativeCRS: undefined,
@@ -30,7 +31,7 @@ export function clearProjectionData(){
      })
 }
 
-export function resetProjection(){
+function restoreNativeAxes(){
     const {dimArrays, dimNames, dimUnits, shape} = useGlobalStore.getState()
     const {xSlice, ySlice} = useZarrStore.getState()
     usePlotStore.setState({ // Need to set this before getDimAxis()
@@ -48,10 +49,30 @@ export function resetProjection(){
         axisDimUnits: dimUnits,
         axisDimNames: dimNames,
         shape: newShape,
+    })
+}
+
+export function resetProjection(){
+    useGlobalStore.getState().remapTexture?.dispose();
+    restoreNativeAxes()
+    useGlobalStore.setState({
         remapTexture: undefined,
         remapBorders: undefined,
+        isReprojected: false,
     })
     handleIrregularGrid()
+}
+
+export function syncProjection(wasUnique: boolean, show: boolean){
+    // Updates the projection after plotType changes. Sphere and point-cloud need their own remap texture; volume and flat share one.
+    const {plotType} = usePlotStore.getState()
+    const {isReprojected, remapTexture} = useGlobalStore.getState()
+    const isUnique = ['sphere','point-cloud'].includes(plotType)
+    const needsUpdate = isUnique || wasUnique
+    if (needsUpdate && isReprojected) reproject();
+    else if (needsUpdate && remapTexture) resetProjection(); 
+    else if (show && plotType === 'sphere') handleIrregularGrid();
+    return isUnique
 }
 
 function normalizeArray(array: number[], min?: number, max?: number): number[]{
@@ -219,14 +240,14 @@ export function handleIrregularGrid(){
 
 export function reproject(resolution: number = 256){
     const {nativeCRS, destCRS, plotType, is360Deg, interpPixels} = usePlotStore.getState()
-	const {remapTexture, flipY, borderCompatible } = useGlobalStore.getState()
-    const {xSlice, ySlice} = useZarrStore.getState()
-    usePlotStore.setState({xSlice, ySlice}) // A previous reproject() overwrites these with [0, null]
+	const {remapTexture, flipY, borderCompatible, isReprojected } = useGlobalStore.getState()
+    if (isReprojected) restoreNativeAxes() // Always start from the native axes
     let {xArray, yArray} = getDimAxis();
 	const insufficientCRS = !nativeCRS || !destCRS
     if (remapTexture) remapTexture.dispose();
     useGlobalStore.setState({
-        remapTexture:undefined
+        remapTexture:undefined,
+        isReprojected: isReprojected && plotType == 'sphere' // The sphere shows native data, but remembers to reproject again when leaving
     })
     if (!borderCompatible) return;
 	if (insufficientCRS || plotType == 'sphere'){
@@ -386,7 +407,8 @@ export function reproject(resolution: number = 256){
         axisDimArrays: newAxisDimArrays, 
         axisDimUnits: newAxisDimUnits, 
         axisDimNames: newAxisDimNames,
-        shape: newShape
+        shape: newShape,
+        isReprojected: true
     })
     usePlotStore.setState({
         xSlice: [0, null],
