@@ -16,6 +16,10 @@ export async function Analysis(){
     if (!analysisInfo) return;
     const {operation, kernelOp, kernelShape, reverse, axis} = analysisInfo;
 	if (!plotOn || !operation) return;
+	// Reducing 2D data would give a 1D result, which can't be plotted
+	const isReduction = !['Convolution', 'CUMSUM3D'].includes(operation);
+	const inputShape = analysisMode ? analysisShape : dataShape;
+	if (isReduction && inputShape.filter(size => size !== 1).length < 3) return;
 	setStatus("Computing...");
 	// --- Fetch second variable if needed --- //
 	let var2Data: ArrayBufferView | undefined;

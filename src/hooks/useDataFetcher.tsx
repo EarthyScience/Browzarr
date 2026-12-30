@@ -123,6 +123,7 @@ export const useDataFetcher = () => {
                         await parseExtent();
                     } catch{}
                     setValueScales(valueScales)
+                    useAnalysisStore.setState({valueScalesOrig: null})
                     setStatus("Building textures...");
                     await yieldToPaint();
                     await createDataTexture();
