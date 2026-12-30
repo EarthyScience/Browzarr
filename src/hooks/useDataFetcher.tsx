@@ -170,8 +170,8 @@ export const useDataFetcher = () => {
     }, [reFetch]); 
 
   useEffect(() => {
-    // This cleanup function will run when the `textures` state is about to change,
-    // or when the component unmounts.
+    // A newly keyed plot can render with the previous plot's already released textures.
+    if (mainTextures !== useGlobalStore.getState().mainTextures) return;
     return () => {
       if (mainTextures) {
         mainTextures.forEach(tex => {

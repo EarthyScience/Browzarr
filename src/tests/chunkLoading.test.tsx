@@ -47,8 +47,13 @@ vi.mock('@/components/ui/field', () => ({ Field: 'div', FieldLabel: 'label' }))
 vi.mock('@/components/ui/progress', () => ({ Progress: 'progress' }))
 
 function Viewer() {
+  const variable = useGlobalStore(s => s.variable)
+  return <><PlotProbe key={variable} /><Loading /><PlayButton /></>
+}
+
+function PlotProbe() {
   const { show } = useDataFetcher()
-  return <>{show && <canvas />}<Loading /><PlayButton /></>
+  return show ? <canvas /> : null
 }
 
 it('keeps the plot through overlapping chunk clicks, failure and retry', async () => {
@@ -119,7 +124,14 @@ it('keeps the plot through overlapping chunk clicks, failure and retry', async (
     fetchChunk.mockReturnValueOnce(late.promise)
     await act(async () => button('Grab Next Chunk').click())
     expect(useZarrStore.getState().pendingChunk).toBeTruthy()
-    await act(async () => useZarrStore.getState().ReFetch())
+    const previous = useGlobalStore.getState().mainTextures![0]
+    const release = vi.spyOn(previous, 'dispose')
+    cache.clear()
+    await act(async () => {
+      useGlobalStore.setState({ initStore: 'local-B', variable: 'B' })
+      useZarrStore.getState().ReFetch()
+    })
+    expect(release).toHaveBeenCalledTimes(1)
     expect(host.querySelector('canvas')).toBeNull()
     await act(async () => {
       await vi.waitFor(() => expect(useGlobalStore.getState().mainTextures).toBeDefined())
@@ -127,6 +139,7 @@ it('keeps the plot through overlapping chunk clicks, failure and retry', async (
     const replacement = useGlobalStore.getState().mainTextures
     await act(async () => late.resolve(chunk))
     expect(useGlobalStore.getState().mainTextures).toBe(replacement)
+    expect(release).toHaveBeenCalledTimes(1)
     expect(useZarrStore.getState().ndSlices[0]).toEqual([2, 4])
   } finally {
     await act(async () => root.unmount())
