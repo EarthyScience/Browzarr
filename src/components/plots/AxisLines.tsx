@@ -58,6 +58,39 @@ const TextButton = (props: React.ComponentProps<typeof CanvasText>) => (
     />
 )
 
+/** Text that can be edited by typing once startEditing is called. Enter or any pointer press ends the edit */
+const useEditableText = (initial: string) => {
+    const [text, setText] = useState(initial)
+    const [editing, setEditing] = useState(false)
+
+    useEffect(() => {
+        if (!editing) return
+        const stopEditing = () => {
+            setEditing(false)
+            setText(x => x.trim() ? x : initial) // An empty title could not be clicked again
+        }
+        const onKeyDown = (e: KeyboardEvent) => {
+            // Leave browser shortcuts alone, but AltGr also reports ctrl on Windows
+            if ((e.ctrlKey || e.metaKey) && !e.getModifierState('AltGraph')) return
+            if (e.key === 'Enter') stopEditing()
+            else if (e.key === 'Backspace') setText(x => Array.from(x).slice(0, -1).join(''))
+            else if (Array.from(e.key).length === 1) setText(x => x + e.key) // Named keys like 'Shift' are longer
+            else return
+            e.preventDefault()
+            e.stopPropagation()
+        }
+        // Capture, so nothing else can swallow or react to the events first
+        window.addEventListener('keydown', onKeyDown, true)
+        window.addEventListener('pointerdown', stopEditing, true)
+        return () => {
+            window.removeEventListener('keydown', onKeyDown, true)
+            window.removeEventListener('pointerdown', stopEditing, true)
+        }
+    }, [editing, initial])
+
+    return { text, isEditing: editing, displayText: editing ? `${text}|` : text, startEditing: () => setEditing(true) }
+}
+
 const Axis = ({ dim, half, range = FULL_RANGE, vertical = false, flip = false, reversed = false, indexShift = 0, ...groupProps }: AxisProps) => {
     const { values, name = '', units } = dim
     const [low, high] = range
@@ -65,6 +98,7 @@ const Axis = ({ dim, half, range = FULL_RANGE, vertical = false, flip = false, r
     const [resolution, setResolution] = useState(INITIAL_RESOLUTION)
     const [timeResolution, setTimeResolution] = useState(0)
     const [verboseTime, setVerboseTime] = useState(false)
+    const { text: axisName, displayText: axisTitle, isEditing, startEditing } = useEditableText(name)
     const isTime = units?.toLowerCase().includes('since')
 
     const cssColor = useCSSVariable('--text-plot')
@@ -103,8 +137,8 @@ const Axis = ({ dim, half, range = FULL_RANGE, vertical = false, flip = false, r
         if (t > 0 && t < 1) return 'center'
         return (t === 0) === flip ? 'right' : 'left' // Keep the end labels within the axis
     }
-    const buttonOffset = name.length * TITLE_SIZE / 2 + 0.1
-
+    const buttonOffset = axisName.length * TITLE_SIZE / 2 + 0.1
+    
     return (
         <group {...groupProps}>
             <primitive object={lines} />
@@ -121,7 +155,12 @@ const Axis = ({ dim, half, range = FULL_RANGE, vertical = false, flip = false, r
                 </CanvasText>
             ))}
             <group position={at((low + high) / 2 * half, vertical ? 0.32 : 0.206)} rotation={[0, 0, vertical ? Math.PI / 2 : 0]}>
-                <CanvasText color={color} fontSize={TITLE_SIZE}>{name}</CanvasText>
+                <CanvasText 
+                    color={color} 
+                    fontSize={TITLE_SIZE} 
+                    onDoubleClick={startEditing}
+                    background={isEditing ? '#9999' : undefined}
+                >{axisTitle}</CanvasText>
                 <group visible={!hideAxisControls}>
                     {resolution < MAX_RESOLUTION &&
                         <TextButton color={color} fontSize={BUTTON_SIZE} position={[buttonOffset, 0, 0]} onClick={() => setResolution(x => x + 1)}>+</TextButton>}
