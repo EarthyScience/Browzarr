@@ -133,7 +133,7 @@ const createStore = () => create<StoreState>((set, get) => ({
   dimCoords: {},
   plotDim: 0,
   flipY: false,
-  initStore: ESDC,
+  initStore: '',
   storeFromURL: false,
   variable: undefined,
   variable2: undefined,

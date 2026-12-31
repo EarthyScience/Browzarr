@@ -67,6 +67,7 @@ function urlPath(url: string): string {
 export async function initializeStore(): Promise<boolean> {
 	const {initStore, setStatus} = useGlobalStore.getState()
 	const {useNC, ReFetch, setCurrentStore} = useZarrStore.getState()
+	if (initStore.length === 0) return false;
 	// ---- Handle Code Inputs ---- //
 	if (initStore.startsWith("local:")) {
 		const path = initStore.replace('local:', '');  
