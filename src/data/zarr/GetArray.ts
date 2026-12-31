@@ -40,7 +40,7 @@ export async function GetArray(varOveride?: string) {
     if (pendingChunk && hasZ) slices[0] = pendingChunk.slice;
     const [zSlice, ySlice, xSlice] = slices;
     // Carry slices to stores so we know what to slice from the axisDimarrays
-    if (!pendingChunk) { // A pending chunk is committed once its texture is ready
+    if (!pendingChunk) { 
         usePlotStore.setState({ xSlice, ySlice, zSlice });
         useZarrStore.setState({ xSlice, ySlice, zSlice });
     }
