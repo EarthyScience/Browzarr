@@ -244,7 +244,7 @@ const Plot = () => {
       >
         <KeyFramePreviewer/>
         <ExportCanvas show={show}/>
-        {show && <AxisLines />}
+        <AxisLines show={show} />
         {show && <TransformGroup>
           <CountryBorders/>
           {plotType == "volume" && <DataCube />}
