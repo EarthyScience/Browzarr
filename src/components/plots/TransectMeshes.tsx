@@ -4,9 +4,9 @@ import { usePlotStore } from '@/stores/PlotStore'
 import { useGlobalStore } from '@/stores/GlobalStore'
 import { useShallow } from 'zustand/shallow'
 import { useCoordBounds } from '@/hooks/useCoordBounds'
-import { useAxisIndices } from '@/hooks'
+import { useAxisIndices, useValueScales } from '@/hooks'
 
-function remapToXYZ(sphereUV: THREE.Vector2): THREE.Vector3 {
+function remapToXYZ(sphereUV: THREE.Vector2, radius = 1): THREE.Vector3 {
 	const u = -sphereUV.x;
 	const v = sphereUV.y;
 	const theta = u * Math.PI * 2;        // longitude, [0, 2π]
@@ -16,7 +16,7 @@ function remapToXYZ(sphereUV: THREE.Vector2): THREE.Vector3 {
 		Math.cos(phi) * Math.cos(theta),
 		Math.sin(phi),
 		Math.cos(phi) * Math.sin(theta)
-	);
+	).multiplyScalar(radius);
 }
 
 function uvToSphere(uv: THREE.Vector2, latBounds: number[], lonBounds: number[]): THREE.Vector2 {
@@ -89,19 +89,22 @@ function normalToScale(normal:THREE.Vector3, ratios:{depthRatio:number, aspectRa
 }
 
 export const SquareMeshes = () => {
-	const {transects, dataShape, shape, flipY} = useGlobalStore(useShallow(s => s))
-	const {plotType} = usePlotStore(useShallow(s => s))
+	const {transects, dataShape, shape, flipY} = useGlobalStore(useShallow(s => ({
+		transects: s.transects, dataShape: s.dataShape, shape: s.shape, flipY: s.flipY
+	})))
+	const {plotType, animProg, displacement, offsetNegatives, cScale, cOffset} = usePlotStore(useShallow(s => ({
+		plotType: s.plotType, animProg: s.animProg, displacement: s.displacement, offsetNegatives: s.offsetNegatives, cScale: s.cScale, cOffset: s.cOffset
+	})))
 	const {lonBounds, latBounds} = useCoordBounds()
 	const {xIdx, yIdx} = useAxisIndices()
+	const valueScales = useValueScales()
 	const meshes: THREE.Mesh[] = useMemo(() =>{
 		const meshes = []
 		const xSteps = dataShape[xIdx];
 		const ySteps = dataShape[yIdx];
-		const normedXExtent = (lonBounds[1]-lonBounds[0])/360
-		const normedYExtent = (latBounds[1]-latBounds[0])/180
 		const isSphere = plotType == "sphere";
 		const aspect = shape.y/shape.x;
-		for (const [_transectID, transect] of Object.entries(transects)){
+		for (const [transectID, transect] of Object.entries(transects)){
 			const {normal, uv, color} = transect
 			if (normal.z != 1) break; // It should never be, but just in case, flat versions only do time. Skip all of these.
 			// Flat markers are thin boxes so they stick out on both sides of the plot
@@ -118,13 +121,14 @@ export const SquareMeshes = () => {
 			if (isSphere){
 				const thisUV = new THREE.Vector2(uvX, flipY ? 1 - uvY : uvY)
 				const sphereUV = uvToSphere(thisUV, latBounds, lonBounds)
-				const circum = 2*Math.PI;
-				const xScale = circum/xSteps * normedXExtent;
-				const yScale = circum/2/ySteps * normedYExtent;
+				const xScale = (lonBounds[1] - lonBounds[0]) / xSteps;
+				const yScale = Math.abs(latBounds[1] - latBounds[0]) / ySteps;
 				const xScaler = Math.cos((sphereUV.y - 0.5) * Math.PI);
 				position = remapToXYZ(sphereUV)	
 				// Rotate the plane where position is also normal vector
 				mesh.lookAt(position.x, position.y, position.z)
+				mesh.name = transectID
+				mesh.userData.normal = position.clone()
 				geometry.scale(xScale*xScaler, yScale, 1)
 			}
 			else{
@@ -139,6 +143,26 @@ export const SquareMeshes = () => {
 		}
 		return meshes
 	}, [transects, plotType, latBounds, lonBounds])
+
+	useEffect(() => {
+		if (plotType != "sphere") return
+		const {minVal, maxVal} = valueScales
+		const displaceZero = offsetNegatives ? 0 : -minVal / (maxVal - minVal)
+		meshes.forEach(mesh => {
+			const transect = transects[mesh.name]
+			if (!transect) return
+			const {data} = transect
+			const value = data[Math.floor(animProg * data.length)]
+			let radius = 1 // NaNs stay on the undisplaced sphere
+			if (Number.isFinite(value)) {
+				const normVal = (value - minVal) / (maxVal - minVal)
+				const strength = THREE.MathUtils.clamp(normVal * cScale + cOffset, 0, 0.995)
+				radius += (strength - displaceZero) * displacement
+			}
+			mesh.position.copy(mesh.userData.normal).multiplyScalar(radius)
+			mesh.scale.setScalar(Math.abs(radius)) 
+		})
+	}, [meshes, plotType, animProg, valueScales, displacement, offsetNegatives, cScale, cOffset])
 	useEffect(() => {
 		return () => {
 			meshes.forEach(mesh => {
