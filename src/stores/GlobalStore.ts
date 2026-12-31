@@ -62,7 +62,7 @@ type StoreState = {
   mainTextures: THREE.DataTexture[] | THREE.Data3DTexture[] | undefined;
   coarseVolume: THREE.Data3DTexture | undefined;
   isWebGPU: boolean;
-    limits: Record<string, number> | undefined;
+  limits: Record<string, number> | undefined;
 
 
   // setters

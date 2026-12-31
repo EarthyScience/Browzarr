@@ -11,7 +11,7 @@ import { useGlobalStore } from '@/stores/GlobalStore';
 import { usePlotStore } from '@/stores/PlotStore';
 import { useZarrStore } from '@/stores/ZarrStore';
 import { AlertCircle, CheckCircle2, ChevronDown, ChevronRight } from 'lucide-react';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { BsFillQuestionCircleFill } from "react-icons/bs";
 import { useShallow } from 'zustand/shallow';
 import { ArrayInfo, AxisSlider, SecondVariable, type DimSelection } from '../MetaComponents';
@@ -234,18 +234,20 @@ export const MetaData = ({ meta, metadata }: Props) => {
         setCompress: s.setCompress, setCoarsen: s.setCoarsen, setKernelSize: s.setKernelSize, setKernelDepth: s.setKernelDepth,
         ReFetch: s.ReFetch
     })))
-    // --- Reset States --- //
-    const prevInitStore = useRef(initStore);
-    useEffect(()=>{
-        if (prevInitStore.current === initStore) return;
-        prevInitStore.current = initStore;
-        setIsBivariate(false)
-        useGlobalStore.setState({variable2: undefined})
-    },[initStore])
-
     // --- States --- //
     const [cacheSize, setCacheSize] = useState(maxSize);
-    const [isBivariate, setIsBivariate] = useState(bivariate);
+    const [isBivariate, setIsBivariate] = useState(() => {
+        // Global bivariate describes the current plot, so only carry it over if this store is the plotted one
+        const { plottedStore } = usePlotStore.getState();
+        return bivariate && (!plottedStore || plottedStore === initStore);
+    });
+    // --- Reset States --- //
+    useEffect(()=>{
+        const { plottedStore } = usePlotStore.getState();
+        if (!plottedStore || plottedStore === initStore) return;
+        setIsBivariate(false)
+        useGlobalStore.setState({variable2: undefined})
+    },[])
     // --- Coarsen Values --- //
     const [displaySpat, setDisplaySpat] = useState(String(Math.floor(kernelSize / 2)));
     const [displayDepth, setDisplayDepth] = useState(String(Math.floor(kernelDepth / 2)));
@@ -313,6 +315,7 @@ export const MetaData = ({ meta, metadata }: Props) => {
         setTextureArrayDepths(texDepths.length === 3 ? texDepths : [1, ...texDepths]);
         setMaxSize(cacheSize);
         setVariable(meta.name || '');
+        usePlotStore.setState({ plottedStore: initStore });
         clearProjectionData();
         ReFetch();
     }
@@ -325,7 +328,7 @@ export const MetaData = ({ meta, metadata }: Props) => {
                         <b className="text-base">{`${meta.long_name ?? meta.name ?? ''} `}</b>
 						<AttributesBadge metadata={metadata} />
                     </div>
-                    <SecondVariable dataShape={dataShape} isBivariate={isBivariate} setIsBivariate={setIsBivariate}/>
+                    <SecondVariable variable={meta.name || ''} dataShape={dataShape} isBivariate={isBivariate} setIsBivariate={setIsBivariate}/>
                     <div className="grid grid-cols-2 items-center gap-x-4">
                         <SwitchField
                             id="compress-data"

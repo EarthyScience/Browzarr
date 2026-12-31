@@ -73,6 +73,7 @@ type PlotState ={
   worldColor: string; // Ambient light
   cameraAsSun: boolean;
   showSunHelper: boolean;
+  plottedStore: string | undefined; // initStore of the last plotted dataset
 
   setQuality: (quality: number) => void;
   setTimeScale: (timeScale : number) =>void;
@@ -196,6 +197,7 @@ export const usePlotStore = create<PlotState>((set, get) => ({
   worldColor: "#595959",
   cameraAsSun: false,
   showSunHelper: false,
+  plottedStore: undefined,
 
   setVTransferRange: (vTransferRange) => set({ vTransferRange }),
   setVTransferScale: (vTransferScale) => set({ vTransferScale }),
