@@ -83,10 +83,4 @@ export const ZARR_CATALOG = [
     subtitle: 'Dust',
     store: 'https://data.source.coop/bkr/silam-dust/data.zarr',
   },
-  {
-    key: 'gefs-35day-direct',
-    label: 'NOAA GEFS 35-day Ensemble Forecast',
-    subtitle: '',
-    store: 'https://data.dynamical.org/noaa/gefs/forecast-35-day/latest.zarr',
-  },
 ];
