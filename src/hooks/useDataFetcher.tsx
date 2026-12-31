@@ -7,6 +7,7 @@ import { useShallow } from 'zustand/shallow';
 import { GetDimInfo } from '@/lib/helpers';
 import { GetAttributes } from '@/data/zarr/ZarrLoaderLRU';
 import { GetArray } from '@/data/zarr/GetArray';
+import { setZRange } from '@/data/zarr/setZRange';
 import { handleIrregularGrid, reproject } from '@/gpu/textures/ProjectionTexture';
 import { parseExtent } from '@/data/geo/parseExtent';
 import { createDataTexture } from '@/gpu/textures/TextureMakers';
@@ -39,29 +40,30 @@ export const useDataFetcher = () => {
     const arrayGetter = useGT ? getRasterData : GetArray
     useEffect(() => {
         if (variable) {
-            // Could remove this. But I think it looks better to just wipe then have an empty texture.
-            // ---- RESET STATES ---- //
-            setShow(false);
-            setUseF16Textures(false);
-            // Keep URL-provided crs through the reset when preprojecting
+            const { pendingChunk, currentChunks, arraySize } = useZarrStore.getState();
+            const { strides, dataShape, shape, valueScales: previousScales } = useGlobalStore.getState();
             const {nativeCRS: urlNativeCRS, destCRS: urlDestCRS} = usePlotStore.getState();
-            usePlotStore.setState({nativeCRS:undefined, destCRS:undefined})
-            useGlobalStore.setState({remapTexture: undefined, remapBorders:undefined, isReprojected: false});
-            // ---- FETCH DATA ---- //
-            try {
-                //---- Texture Cleanup ----//
-                if (mainTextures) {
-                    const oldTextures = mainTextures;
-                    setTimeout(() => {
-                        oldTextures.forEach((tex) => {
-                            tex.dispose();
-                            if (tex.source) (tex.source as any).data = null;
-                        });
-                    }, 0);
-                    setMainTextures(undefined);
+            let active = true;
+            const fail = (error: unknown) => {
+                if (!active) return;
+                active = false;
+                if (pendingChunk) {
+                    useZarrStore.setState({ pendingChunk: null, currentChunks, arraySize });
+                    useGlobalStore.setState({ strides, dataShape, shape, valueScales: previousScales });
                 }
-                //----- Transect Cleanup ----//
-                useGlobalStore.setState({transects:{}, dimCoords:{}})
+                setStatus(null);
+                useErrorStore.getState().setCustomError(`Failed to load data: ${error instanceof Error ? error.message : error}`);
+            };
+            // Extending the z range keeps the current plot up. Anything else wipes it.
+            if (!pendingChunk) {
+                setShow(false);
+                setUseF16Textures(false);
+                usePlotStore.setState({nativeCRS:undefined, destCRS:undefined})
+                useGlobalStore.setState({remapTexture: undefined, remapBorders:undefined, isReprojected: false, transects:{}, dimCoords:{}})
+                // The mainTextures effect disposes the previous set after replacement.
+                if (mainTextures) setMainTextures(undefined);
+            }
+            try {
                 //---- Main Fetch ----//
                 const scalingFactors: number[] = [];
                 const promises: Promise<any>[] = [];
@@ -74,6 +76,7 @@ export const useDataFetcher = () => {
 
                 ));
                 promises.push(arrayGetter().then((result) => {
+                    if (!active) return;
                     setDataShape(result.shape);
                     const shape = result.shape.filter((val) => val != 1);
                     const activeIndices = result.indices.filter((_, idx) => result.shape[idx] != 1);
@@ -99,6 +102,7 @@ export const useDataFetcher = () => {
                 const units: string[] = []
                 
                 promises.push(GetAttributes(variable).then((result) => {
+                    if (!active) return;
                     setMetadata(result);
                     setStableMetadata(result);
                     units[0] = result.units;
@@ -109,6 +113,7 @@ export const useDataFetcher = () => {
 
                 //---- DimInfo ----//
                 promises.push(GetDimInfo(variable).then((arrays) => {
+                    if (!active) return;
                     let { dimArrays, dimUnits, dimNames } = arrays;
                     useGlobalStore.setState({dimArrays, dimNames, dimUnits, 
                         axisDimArrays: dimArrays, axisDimNames: dimNames, axisDimUnits: dimUnits});
@@ -119,15 +124,25 @@ export const useDataFetcher = () => {
                     setFlipY(shouldFlip);   
                 }))
                 Promise.all(promises).then(async () =>{
+                    if (!active) return;
                     try{
-                        await parseExtent();
+                        if (!pendingChunk) await parseExtent();
                     } catch{}
+                    if (!active) return;
                     setValueScales(valueScales)
                     useAnalysisStore.setState({valueScalesOrig: null})
                     setStatus("Building textures...");
                     await yieldToPaint();
-                    await createDataTexture();
-                    if (preProject) {
+                    if (!active) return;
+                    await createDataTexture(() => active);
+                    if (!active) return;
+                    if (pendingChunk) {
+                        const { zIdx, slice: zSlice } = pendingChunk;
+                        setZRange(zIdx, zSlice);
+                        usePlotStore.setState({ zSlice, animProg: 0 });
+                        useZarrStore.setState({ zSlice, pendingChunk: null });
+                        useGlobalStore.setState({ transects: {}, dimCoords: {} });
+                    } else if (preProject) {
                         usePlotStore.setState({
                             nativeCRS: urlNativeCRS ?? usePlotStore.getState().nativeCRS,
                             destCRS: urlDestCRS,
@@ -141,22 +156,24 @@ export const useDataFetcher = () => {
                     setUnits(units)
                     setScalingFactors(scalingFactors)
                     await yieldToPaint();
-                }).catch(error => {
-                    setStatus(null);
-                    useErrorStore.getState().setCustomError(`Failed to load data: ${error?.message ?? error}`);
-                });
+                }).catch(fail);
             } catch (error) {
-                setStatus(null);
-                return;
+                fail(error);
             }
+            return () => {
+                active = false;
+                if (pendingChunk && useZarrStore.getState().pendingChunk === pendingChunk) {
+                    useZarrStore.setState({ pendingChunk: null });
+                }
+            };
         } else {
             setMetadata(null);
         }
     }, [reFetch]); 
 
   useEffect(() => {
-    // This cleanup function will run when the `textures` state is about to change,
-    // or when the component unmounts.
+    // A newly keyed plot can render with the previous plot's already released textures.
+    if (mainTextures !== useGlobalStore.getState().mainTextures) return;
     return () => {
       if (mainTextures) {
         mainTextures.forEach(tex => {
