@@ -1,2 +1,4 @@
 patchedDependencies:
   '@comark/vue': patches/@comark__vue.patch
+onlyBuiltDependencies:
+  - better-sqlite3
