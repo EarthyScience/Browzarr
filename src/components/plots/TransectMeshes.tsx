@@ -50,7 +50,7 @@ function normalToPos(uv: THREE.Vector2, normal:THREE.Vector3, ratios:{depthRatio
 	} else if (Math.abs(normal.y) == 1){
 		const flip = normal.y > 0;
 		let y = flip ? (1-uv.y)-0.5: (uv.y-0.5)
-		y = (Math.floor(y * zSteps))/zSteps;
+		y = (Math.floor(y * zSteps) + 0.5)/zSteps;
 		const x = (Math.floor(uv.x * xSteps)+0.5)/xSteps;
 		posX = (x-0.5)*2;
 		posY = 0;
