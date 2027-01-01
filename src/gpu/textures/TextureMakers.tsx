@@ -155,12 +155,12 @@ export async function ArrayToTexture(array: Array, valueScales: {maxVal: number,
 
 // Flips useF16Textures and rebuilds the current textures (analysis result or loaded data) at the new bit depth
 export async function toggleTextureBitDepth(){
-	const {useF16Textures, dataShape, valueScales, setStatus, setMainTextures} = useGlobalStore.getState();
-	const {analysisMode, analysisArray} = useAnalysisStore.getState();
+	const {useF16Textures, valueScales, setStatus, setMainTextures} = useGlobalStore.getState();
+	const {analysisMode, analysisArray, analysisShape} = useAnalysisStore.getState();
 	useGlobalStore.setState({useF16Textures: !useF16Textures});
 	setStatus("Converting...");
 	if (analysisMode){
-		const textures = await ArrayToTexture({data: analysisArray.slice(), shape: dataShape}, valueScales[0], !useF16Textures);
+		const textures = await ArrayToTexture({data: analysisArray.slice(), shape: analysisShape}, valueScales[0], !useF16Textures);
 		if (textures) u.setMapTextures(textures);
 		setMainTextures(textures);
 	} else await createDataTexture();
