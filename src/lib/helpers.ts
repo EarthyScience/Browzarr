@@ -226,11 +226,9 @@ function globalIndex(shape: number[], indices: number[]){
 
 export function getCRSTransect(array: Uint8Array | Float16Array, TransectInfo:TransectInfo, shape: number[], CRSStrip: [number, number][]){
 	// This function only ever triggers along non-z normals. 
-	const {uv,normal} = TransectInfo;
 	const transect = [];
-	let iFac = (Math.abs(normal.x) > 0) ? uv.x : uv.y;
-	if (normal.x < 0 || normal.y < 0) iFac = 1-iFac;
-	const i = Math.floor(shape[0]*iFac);
+	const zFac = parseUVCoords(TransectInfo)[0];
+	const i = Math.floor(shape[0]*zFac!);
 	for (const thisUV of CRSStrip){
 		if (thisUV[0] < 0) {transect.push(NaN); continue;}
 		const j = Math.floor(thisUV[1] * shape[1]);
