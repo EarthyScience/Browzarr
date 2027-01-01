@@ -86,11 +86,10 @@ export const UVCube = ( {scale} : {scale?:THREE.Vector3} )=>{
 		let transectUV = new THREE.Vector2(uv.x, flipY ? 1 - uv.y : uv.y);
 		let crsStrip;
 		if (remapTexture && plotDim === 0){
-			const [remappedUV, isValid] = sampleCRS(remapTexture, transectUV.x, transectUV.y) // Weird double flipping of UVs with flipY. Has something to do with how projected data is done.
+			const [remappedUV, isValid] = sampleCRS(remapTexture, transectUV.x, transectUV.y) // Already in data space, so no second flip
 			if (!isValid) return;
-			if (flipY) remappedUV.y = 1 - remappedUV.y
 			transectUV = remappedUV
-		} else if (remapTexture) crsStrip = getCRSStrip(remapTexture, plotDim === 2 ? uv.y : uv.x, plotDim === 2)
+		} else if (remapTexture) crsStrip = getCRSStrip(remapTexture, plotDim === 2 ? transectUV.y : uv.x, plotDim === 2)
 
 		if (plotDim !== useGlobalStore.getState().plotDim){
 			setTransects({}); //Clear transects if new axis
