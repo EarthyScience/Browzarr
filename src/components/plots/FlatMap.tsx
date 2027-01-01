@@ -15,6 +15,7 @@ import { createFlatMapMaterial } from '@/gpu/tsl/flatMap';
 import { InfoViewer } from '@/components/elements/InfoViewer';
 import { SquareMeshes } from './TransectMeshes';
 import { getFlatScale } from './utils/flatScale';
+import * as u from '@/gpu/tsl/utils/uniforms'
 const FlatMap = () => {
     // ---- Imports ---- //
     const {flipY, dimNames, dimUnits, isFlat, variable2,
@@ -119,7 +120,7 @@ const FlatMap = () => {
     }
     // ----- SHADER MATERIAL ----- //
     uniformUpdater();
-    const shaderMaterial = useMemo(() => createFlatMapMaterial(), [colorScale, interpPixels]) ;
+    const shaderMaterial = useMemo(() => createFlatMapMaterial(), [colorScale, interpPixels, u.map]) ;
     useEffect(()=>{
       // This is duplicated. Probably shoud just move it to Plot.tsx
       useGlobalStore.setState({transects:{}, dimCoords:{}})

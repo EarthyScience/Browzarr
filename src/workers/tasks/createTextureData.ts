@@ -32,7 +32,7 @@ export function createTextureData({array, valueScales, useF16}: textureIn): text
         const scale = 254 * invRange
         for (let i = 0; i < len; i++) {
             const scaled = (array[i] - minVal) * scale
-            textureData[i] = scaled !== scaled ? 255 : scaled
+            textureData[i] = scaled !== scaled ? 255 : scaled < 0 ? 0 : scaled > 254 ? 254 : scaled
         }
     }
     return {textureData}

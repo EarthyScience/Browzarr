@@ -7,7 +7,7 @@ import { CreateTexture } from "./textures";
 import { usePlotStore } from "@/stores/PlotStore";
 import { getValueScales } from "@/hooks";
 import { createTextureData } from "@/workers/tasks/createTextureData";
-
+import * as u from '@/gpu/tsl/utils/uniforms'
 export async function Analysis(){
 	const { strides, dataShape, plotOn, scalingFactors, setIsFlat, setStatus, setMainTextures, setValueScales, setScalingFactors } = useGlobalStore.getState()
     const { useTwo, variable2, analysisInfo, valueScalesOrig, analysisStore, analysisMode, analysisArray, analysisShape,
@@ -82,6 +82,7 @@ export async function Analysis(){
     // --- Final state updates --- //
     setAnalysisArray(newArray);
     if (newTexture){
+        u.setMapTextures(newTexture);
         setMainTextures(newTexture);
     }
     const newFlat = thisShape.length == 2
