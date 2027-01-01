@@ -8,7 +8,7 @@ import React, { useEffect, useMemo } from 'react';
 import * as THREE from 'three/webgpu';
 import { useShallow } from 'zustand/shallow';
 import { PlotPoints } from './PlotPoints';
-
+import {clamp} from '@/lib/helpers'
 function linspace(start: number, stop: number, num: number): number[] {
     const step = (stop - start) / (num - 1);
     return Array.from({ length: num }, (_, i) => start + step * i);
@@ -51,7 +51,7 @@ const ThickLine = ({height, xScale, yScale, pointSetters} : ThickLineProps) => {
 	const instanceVals: Record<string, number[]> = {}
     Object.keys(transects).map((val, idx)=>{ 
       const transectData = transects[val]['data'] as number[]
-      const normed = transectData.map((i) => (i - minVal) / (maxVal - minVal))
+      const normed = transectData.map((i) =>clamp((i - minVal) / (maxVal - minVal), 0, 0.995))
 	    instanceVals[val] = normed
       const size = transectData.length;
       const xCoords = linspace(-viewWidth,viewWidth,size)
