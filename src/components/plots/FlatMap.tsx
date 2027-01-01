@@ -5,7 +5,7 @@ import { usePlotStore } from '@/stores/PlotStore';
 import { evaluateColorMap } from '@/gpu/textures';
 import { useAxisIndices, useDimAxis } from '@/hooks';
 import { uniformUpdater } from '@/gpu/tsl/utils/uniformUpdater';
-import { GetCurrentArray, GetCurrentSlice, GetTransect, GetZChunk, parseUVCoords } from '@/lib/helpers';
+import { GetCurrentArray, GetCurrentSlice, GetTransect, GetZChunk, parseUVCoords, uvToIndex } from '@/lib/helpers';
 import { ThreeEvent } from '@react-three/fiber';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three/webgpu';
@@ -110,7 +110,7 @@ const FlatMap = () => {
 		}
 		setPlotDim(0) //I think this 2 is only if there are 3-dims. Need to rework the logic
 		const [first, second] = parseUVCoords({normal, uv:transectUV}).flatMap((val, idx) => val
-			? [{ name: dimNames[idx], loc: dimSlices[idx][Math.round(val*dimSlices[idx].length)] ?? 0, units: dimUnits[idx] }]
+			? [{ name: dimNames[idx], loc: dimSlices[idx][uvToIndex(val, dimSlices[idx].length)] ?? 0, units: dimUnits[idx] }]
 			: [])
 		const transectID = `${first?.loc}_${second?.loc}`
 		updateTransects({ [transectID]: { color: evaluateColorMap(getColorIdx() / 10, 'Paired'), data: GetTransect({uv: sampleUV, normal}), normal, uv: transectUV } })

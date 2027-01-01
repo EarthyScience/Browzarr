@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { useMemo, useEffect } from 'react';
-import { parseUVCoords, getUnitAxis, GetTransect, GetCurrentArray, getCRSTransect } from '@/lib/helpers';
+import { parseUVCoords, getUnitAxis, GetTransect, GetCurrentArray, getCRSTransect, uvToIndex } from '@/lib/helpers';
 import { sampleCRS } from '@/gpu/textures/ProjectionUtils';
 import { useAnalysisStore } from '@/stores/AnalysisStore';
 import { useGlobalStore } from '@/stores/GlobalStore';
@@ -102,7 +102,7 @@ export const UVCube = ( {scale} : {scale?:THREE.Vector3} )=>{
 			: GetTransect({ uv: transectUV, normal })
 		const [first, second] = parseUVCoords({normal, uv}).flatMap((val, idx) => val === null ? [] : [{
 			name: axisDimNames[axisIndices[idx]],
-			loc: allAxis[idx][Math.round(val*allAxis[idx].length)] ?? 0,
+			loc: allAxis[idx][uvToIndex(val, allAxis[idx].length)] ?? 0,
 			units: axisDimUnits[axisIndices[idx]] ?? ''
 		}])
 		const transectID = `${first.loc}_${second.loc}`

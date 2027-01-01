@@ -4,7 +4,7 @@ import { useGlobalStore } from '@/stores/GlobalStore';
 import { usePlotStore } from '@/stores/PlotStore';
 import { useDimAxis } from '@/hooks';
 import { useCoordBounds } from '@/hooks/useCoordBounds';
-import { GetTransect, parseUVCoords } from '@/lib/helpers';
+import { GetTransect, parseUVCoords, uvToIndex } from '@/lib/helpers';
 import { useMemo, useEffect } from 'react';
 import * as THREE from 'three';
 import { useShallow } from 'zustand/shallow';
@@ -51,7 +51,7 @@ export const Sphere = () => {
         uv.y = flipY ? 1 - uv.y : uv.y; // Only the labels and markers need the flip. latBounds are already reversed
         setPlotDim(0) //I think this 2 is only if there are 3-dims. Need to rework the logic
         const coordUV = parseUVCoords({normal:normal,uv})
-        let dimCoords = coordUV.map((val,idx)=>val ? dimSlices[idx][Math.round(val*dimSlices[idx].length)] : null)
+        let dimCoords = coordUV.map((val,idx)=>val !== null ? dimSlices[idx][uvToIndex(val, dimSlices[idx].length)] : null)
         const thisDimNames = dimNames.filter((_,idx)=> dimCoords[idx] !== null)
         const thisDimUnits = dimUnits.filter((_,idx)=> dimCoords[idx] !== null)
         dimCoords = dimCoords.filter(val => val !== null)
