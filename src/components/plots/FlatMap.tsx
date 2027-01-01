@@ -100,13 +100,12 @@ const FlatMap = () => {
     function HandleTransect(event: THREE.Intersection){
 		const uv = event.uv;
 		if (!uv) return;
-		const transectUV = flipY ? new THREE.Vector2(uv.x, 1-uv.y) : uv
+		const transectUV = flipY ? new THREE.Vector2(uv.x, 1-uv.y) : uv // Only for labels and markers. The mesh is mirrored with flipY, so uv already matches the data
 		const normal = new THREE.Vector3(0,0,1)
 		let sampleUV = uv
 		if (remapTexture){
-			const [thisUV, isValid] = sampleCRS(remapTexture, transectUV.x, transectUV.y) // Weird double flippiing of UVs with flipY. Has something to do with how projected data is done.
+			const [thisUV, isValid] = sampleCRS(remapTexture, uv.x, uv.y)
 			if (!isValid) return;
-			if (flipY) thisUV.y = 1-thisUV.y
 			sampleUV = thisUV
 		}
 		setPlotDim(0) //I think this 2 is only if there are 3-dims. Need to rework the logic
