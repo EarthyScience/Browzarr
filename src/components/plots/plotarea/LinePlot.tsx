@@ -11,6 +11,7 @@ import PlotLineOptions from '@/components/layout/LinePlotArea/PlotLineOptions'
 import { IoCloseCircleSharp } from "react-icons/io5";
 import { FaThumbtack } from "react-icons/fa";
 import { useAxisIndices, useDimAxis } from '@/hooks'
+import { Num2String } from '@/components/elements/colorbarUtils'
 
 interface pointInfo{
   pointID:[string, number],
@@ -20,8 +21,8 @@ interface pointInfo{
 }
 
 function PointInfo({pointID,pointLoc,showPointInfo, plotUnits}:pointInfo){
-  const {plotDim, axisDimNames, axisDimUnits, transects} = useGlobalStore(useShallow(s => ({
-    plotDim: s.plotDim, axisDimNames: s.axisDimNames, axisDimUnits: s.axisDimUnits, transects: s.transects
+  const {plotDim, axisDimNames, axisDimUnits, transects, scalingFactors} = useGlobalStore(useShallow(s => ({
+    plotDim: s.plotDim, axisDimNames: s.axisDimNames, axisDimUnits: s.axisDimUnits, transects: s.transects, scalingFactors: s.scalingFactors
   })));
   const axisArrays = useDimAxis()
   const {xIdx, yIdx, zIdx} = useAxisIndices();
@@ -54,7 +55,7 @@ function PointInfo({pointID,pointLoc,showPointInfo, plotUnits}:pointInfo){
           top:`${divY}px`
         }}
       >
-        {`${pointY.toFixed(2)}${plotUnits??''}`}<br/>
+        {`${Num2String(pointY * Math.pow(10, scalingFactors[0] ?? 0))}${plotUnits??''}`}<br/>
         {`${axisDimNames[axisIdx]}: ${parseLoc(pointX,axisDimUnits[axisIdx])}       
         `}
       </div>}
