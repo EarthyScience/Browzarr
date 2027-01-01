@@ -6,6 +6,7 @@ import { DataProcess } from "./webGPU";
 import { CreateTexture } from "./textures";
 import { usePlotStore } from "@/stores/PlotStore";
 import { getValueScales } from "@/hooks";
+import { createTextureData } from "@/workers/tasks/createTextureData";
 
 export async function Analysis(){
 	const { strides, dataShape, plotOn, scalingFactors, setIsFlat, setStatus, setMainTextures, setValueScales, setScalingFactors } = useGlobalStore.getState()
@@ -69,17 +70,15 @@ export async function Analysis(){
         ({ minVal, maxVal } = valueScales);
     }
     setValueScales([{ minVal, maxVal }]);
-    const textureData = new Uint8Array(newArray.length)
-    const range = (maxVal - minVal) || 1
-    for (let i = 0; i < newArray.length; i++){
-        const normed = (newArray[i] - minVal) / range;
-        if (isNaN(normed)){
-            textureData[i] = 255;
-        } else {
-            textureData[i] = normed * 254;
-        }
-    };
-    const newTexture = CreateTexture(thisShape, textureData)
+    const range = (maxVal - minVal) || 1 
+
+    const { useF16Textures } = useGlobalStore.getState()
+    const { textureData } = createTextureData({
+        array: newArray,
+        valueScales: { minVal, maxVal: minVal + range },
+        useF16: useF16Textures
+    })
+    const newTexture = CreateTexture(thisShape, textureData, useF16Textures)
     // --- Final state updates --- //
     setAnalysisArray(newArray);
     if (newTexture){
