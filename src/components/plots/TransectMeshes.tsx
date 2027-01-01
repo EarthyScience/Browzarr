@@ -5,6 +5,7 @@ import { useGlobalStore } from '@/stores/GlobalStore'
 import { useShallow } from 'zustand/shallow'
 import { useCoordBounds } from '@/hooks/useCoordBounds'
 import { useAxisIndices, useValueScales } from '@/hooks'
+import { parseUVCoords } from '@/lib/helpers'
 
 function remapToXYZ(sphereUV: THREE.Vector2, radius = 1): THREE.Vector3 {
 	const u = -sphereUV.x;
@@ -35,36 +36,20 @@ function uvToSphere(uv: THREE.Vector2, latBounds: number[], lonBounds: number[])
 	return new THREE.Vector2(sphereU, sphereV);
 }
 
+function cellCenter(val: number, steps: number){
+	const idx = THREE.MathUtils.clamp(Math.floor(val * steps), 0, steps - 1); // Floor before centering, otherwise odd step counts are off by half a cell
+	return (idx + 0.5)/steps - 0.5;
+}
+
 function normalToPos(uv: THREE.Vector2, normal:THREE.Vector3, ratios:{depthRatio:number, aspectRatio:number}, steps:{xSteps:number, ySteps:number, zSteps:number}): THREE.Vector3{
-	let posZ, posY, posX: number;
 	const {xSteps,ySteps,zSteps} = steps;
 	const {aspectRatio, depthRatio} = ratios;
-	if (Math.abs(normal.z) == 1){
-		const flip = normal.z < 0;
-		let x = flip ? (1-uv.x)-0.5: (uv.x-0.5)
-		x = (Math.floor(x * xSteps ) + 0.5 )/xSteps;
-		posX = x*2;
-		const y = (Math.floor(uv.y * ySteps) + 0.5)/ySteps;
-		posY = (y-0.5)*2*aspectRatio;
-		posZ = 0;
-	} else if (Math.abs(normal.y) == 1){
-		const flip = normal.y > 0;
-		let y = flip ? (1-uv.y)-0.5: (uv.y-0.5)
-		y = (Math.floor(y * zSteps) + 0.5)/zSteps;
-		const x = (Math.floor(uv.x * xSteps)+0.5)/xSteps;
-		posX = (x-0.5)*2;
-		posY = 0;
-		posZ = y*Math.max(depthRatio,2);
-	} else {
-		const flip = normal.x > 0;
-		let x = flip ? (1-uv.x)-0.5: (uv.x-0.5)
-		x = (Math.floor(x * zSteps) + 0.5 )/zSteps;
-		posX = 0;
-		const y = (Math.floor(uv.y * ySteps) + 0.5)/ySteps;
-		posY = (y-0.5)*2*aspectRatio;
-		posZ = x*Math.max(depthRatio,2);
-	}
-	return new THREE.Vector3(posX, posY, posZ)
+	const [z, y, x] = parseUVCoords({normal, uv}); // Same face handling as the data lookup. null is the axis the transect runs along
+	return new THREE.Vector3(
+		x === null ? 0 : cellCenter(x, xSteps)*2,
+		y === null ? 0 : cellCenter(y, ySteps)*2*aspectRatio,
+		z === null ? 0 : cellCenter(z, zSteps)*Math.max(depthRatio,2)
+	)
 }
 
 function normalToScale(normal:THREE.Vector3, ratios:{depthRatio:number, aspectRatio:number}, steps:{xSteps:number, ySteps:number, zSteps:number}){
