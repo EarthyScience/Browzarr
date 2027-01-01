@@ -83,7 +83,7 @@ export const UVCube = ( {scale} : {scale?:THREE.Vector3} )=>{
 		const uv = event.uv!;
 		const normal = event.normal!;
 		const plotDim = getUnitAxis(normal)!; // Position in [z, y, x], not the data dimension
-		let transectUV = new THREE.Vector2(uv.x, flipY ? 1 - uv.y : uv.y);
+		let transectUV = new THREE.Vector2(uv.x, flipY && plotDim !== 1 ? 1 - uv.y : uv.y); // On the Y faces uv.y runs along z, which is never flipped
 		let crsStrip;
 		if (remapTexture && plotDim === 0){
 			const [remappedUV, isValid] = sampleCRS(remapTexture, transectUV.x, transectUV.y) // Already in data space, so no second flip
@@ -100,6 +100,7 @@ export const UVCube = ( {scale} : {scale?:THREE.Vector3} )=>{
 		const data = crsStrip
 			? getCRSTransect(analysisMode ? analysisArray : GetCurrentArray(), {uv, normal}, dataShape, crsStrip)
 			: GetTransect({ uv: transectUV, normal })
+		if (flipY && plotDim === 1) data.reverse() // Data is in storage order, but useDimAxis reverses yArray for the plot's axis
 		const [first, second] = parseUVCoords({normal, uv}).flatMap((val, idx) => val === null ? [] : [{
 			name: axisDimNames[axisIndices[idx]],
 			loc: allAxis[idx][uvToIndex(val, allAxis[idx].length)] ?? 0,
