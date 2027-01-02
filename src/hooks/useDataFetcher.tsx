@@ -41,7 +41,7 @@ export const useDataFetcher = () => {
     useEffect(() => {
         if (variable) {
             const { pendingChunk, currentChunks, arraySize } = useZarrStore.getState();
-            const { strides, dataShape, shape, valueScales: previousScales } = useGlobalStore.getState();
+            const { initStore, strides, dataShape, shape, valueScales: previousScales } = useGlobalStore.getState();
             const {nativeCRS: urlNativeCRS, destCRS: urlDestCRS} = usePlotStore.getState();
             let active = true;
             const fail = (error: unknown) => {
@@ -130,7 +130,7 @@ export const useDataFetcher = () => {
                     } catch{}
                     if (!active) return;
                     setValueScales(valueScales)
-                    useAnalysisStore.setState({valueScalesOrig: null})
+                    useAnalysisStore.setState({valueScalesOrig: null, analysisStore: initStore})
                     setStatus("Building textures...");
                     await yieldToPaint();
                     if (!active) return;

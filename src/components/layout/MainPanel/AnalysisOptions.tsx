@@ -69,7 +69,7 @@ const AnalysisOptions = () => {
 	const {useTwo, 
 		variable2, analysisMode, valueScalesOrig, analysisDim, originalScalingFactor,
 		setAxis, setUseTwo,	setVariable2, setAnalysisMode,
-		setAnalysisStore, setAnalysisDim, setAnalysisInfo
+		setAnalysisDim, setAnalysisInfo
 	} = useAnalysisStore(useShallow(s => s));
 	const reFetch = useZarrStore(s => s.reFetch)
 	// Fall back to the first valid option when the selected one isn't available for the current data
@@ -99,7 +99,6 @@ const AnalysisOptions = () => {
 	useEffect(()=>{ // When data is downloaded (indicated by changes in refetch) The newly plotted and any future variables are compatible until initStore changes. 
 		setIncompatible(false);
 		previousStore.current = initStore
-		setAnalysisStore(initStore)
 	},[reFetch])
 	useEffect(()=>{
 		setKernelDepth(isFlat ? 1 : 3)
