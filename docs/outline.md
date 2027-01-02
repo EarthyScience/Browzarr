@@ -21,7 +21,7 @@ Purpose: get a new user from zero to their first plot.
 
 | File | Status | Contents |
 | --- | --- | --- |
-| `1.introduction.md` | ✏️ | What Browzarr is, key features (data cubes, globe, flat maps, point clouds, time series, analytics), who it is for, why browser-native (no backend), and a short "how these docs are organized" section. |
+| `1.introduction.md` | ✏️ | What Browzarr is, key features (data cubes, globe, flat maps, point clouds, transects, analytics), who it is for, why browser-native (no backend), and a short "how these docs are organized" section. |
 | `2.installation.md` | 🚧 | The three ways to run Browzarr: **Online** (browzarr.io), **npm** (`npm install -g browzarr`, port options/CLI flags), **Julia** (Browzarr.jl). System requirements (browser, WebGPU optional). Port behavior (defaults to 3000, auto-increments). |
 | `3.landing.md` | ✏️ | First-run UI tour: main menu (dataset, variable, plot type, colormap, settings, animation, operations) and floating menu (reset camera, view mode, transects, export, performance mode). |
 

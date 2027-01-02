@@ -14,13 +14,13 @@ import { overLayTunnel } from '@/components/elements/InfoViewer';
 import { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import ExportCanvas from '@/components/elements/ExportCanvas';
 import { useDataFetcher } from '@/hooks/useDataFetcher';
-import { handleIrregularGrid, reproject } from '@/gpu/textures/ProjectionTexture';
+import { reproject, syncProjection } from '@/gpu/textures/ProjectionTexture';
 import * as u from '@/gpu/tsl/utils/uniforms'
 const TransectNotice = () =>{
-  const selectTS = usePlotStore(s => s.selectTS)
+  const selectTransect = usePlotStore(s => s.selectTransect)
   return (
     <>
-    {selectTS && <div className="transect-notice">
+    {selectTransect && <div className="transect-notice">
       Transect Select Mode
     </div>}
     </>
@@ -153,8 +153,8 @@ const Orbiter = ({isFlat} : {isFlat  : boolean}) =>{
 const MemoOrbit = React.memo(Orbiter)
 
 const Plot = () => {
-  const {isFlat, DPR, dataShape, remapTexture, setIsFlat } = useGlobalStore(useShallow(s =>({
-    isFlat: s.isFlat, DPR: s.DPR, remapTexture: s.remapTexture, dataShape: s.dataShape, setIsFlat: s.setIsFlat
+  const {isFlat, DPR, dataShape, setIsFlat } = useGlobalStore(useShallow(s =>({
+    isFlat: s.isFlat, DPR: s.DPR, dataShape: s.dataShape, setIsFlat: s.setIsFlat
     })))
   const keyFrameEditor = useImageExportStore(s => s.keyFrameEditor)
   const {plotType, displaceFaces, setPlotType} = usePlotStore(useShallow(s => ({
@@ -181,6 +181,8 @@ const Plot = () => {
   useEffect(()=>{ // Reset texture after analysis mode
     if(!analysisMode && show){
       createDataTexture();
+      const {isReprojected, remapTexture} = useGlobalStore.getState()
+      if (isReprojected && !remapTexture) reproject();
     }
   },[analysisMode])
   const prevUniqueRep = useRef(false);
@@ -190,10 +192,7 @@ const Plot = () => {
     was a unique projection to know whether or not we should reproject.
     `
   useEffect(()=>{
-    const thisUnique = ['sphere','point-cloud'].includes(plotType)
-    if ((thisUnique || prevUniqueRep.current != thisUnique) && remapTexture)reproject(); // Reproject if unique unless changing from unique to non-unique. Also only if already remapped
-    else if (show && plotType === 'sphere') handleIrregularGrid(); // Irregular grids need their own lookup texture on the sphere. Before show, useDataFetcher handles it
-    prevUniqueRep.current = thisUnique;
+    prevUniqueRep.current = syncProjection(prevUniqueRep.current, show);
   },[plotType])
   useEffect(()=>{
     const loader = new THREE.TextureLoader()
@@ -247,7 +246,7 @@ const Plot = () => {
       >
         <KeyFramePreviewer/>
         <ExportCanvas show={show}/>
-        {show && <AxisLines />}
+        <AxisLines show={show} />
         {show && <TransformGroup>
           <CountryBorders/>
           {plotType == "volume" && <DataCube />}

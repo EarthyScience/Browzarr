@@ -10,18 +10,18 @@ import { useGlobalStore } from '@/stores/GlobalStore';
 import { QuickTip } from '@/components/widgets/QuickTip';
 
 const PlotLineButton = () => {
-    const {selectTS, resetAnim, displaceFaces, plotType, setSelectTS, setResetAnim} = usePlotStore(useShallow(s => s))
+    const {selectTransect, resetAnim, displaceFaces, plotType, setSelectTransect, setResetAnim} = usePlotStore(useShallow(s => s))
     const isFlat = useGlobalStore(s => s.isFlat)
     const instanced = ['sphere','flatMap'].includes(plotType) && displaceFaces
     const exception = instanced || isFlat
-    useEffect(()=>{//Disable TS mode if switching to Flat mode and already enabled
-      if (isFlat && selectTS){
-        setSelectTS(false)
+    useEffect(()=>{//Disable transect mode if switching to Flat mode and already enabled
+      if (isFlat && selectTransect){
+        setSelectTransect(false)
       }
     },[isFlat])
     const tooltipMsg = () =>{
       if (isFlat){
-        return "Data is flat. No timeseries available"
+        return "Data is flat. No transects available"
       } else if (instanced){
         return "Transect select doesn't work when using instancing (Displacement of faces)"
       } else{
@@ -36,13 +36,13 @@ const PlotLineButton = () => {
           size="icon"
           className="size-10 cursor-pointer"
           disabled={exception}
-          onClick={() => {setResetAnim(!resetAnim); setSelectTS(!selectTS)}}
+          onClick={() => {setResetAnim(!resetAnim); setSelectTransect(!selectTransect)}}
         >
           <VscGraphLine
             className="size-6"
             style={{
-            color: selectTS ? "gold" : "var(--text-plot)",
-            filter: selectTS ? "drop-shadow(0px 0px 10px gold)" : "",
+            color: selectTransect ? "gold" : "var(--text-plot)",
+            filter: selectTransect ? "drop-shadow(0px 0px 10px gold)" : "",
           }}/>
         </Button>
       </div>

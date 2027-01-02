@@ -11,14 +11,15 @@ const sameShape = (mainShape: number[], newShape: number[]): boolean =>{
 }
 
 interface SecondProps{
+    variable:string;
     dataShape: number[];
     isBivariate: boolean;
     setIsBivariate: React.Dispatch<React.SetStateAction<boolean>>
 }
 
-export const SecondVariable = ({dataShape, isBivariate, setIsBivariate} : SecondProps) => {
-    const { variable, variable2, zMeta, shareScale, setVariable2 } = useGlobalStore(useShallow(s => ({
-        variable: s.variable, variable2: s.variable2, zMeta: s.zMeta, shareScale: s.shareScale, setVariable2: s.setVariable2
+export const SecondVariable = ({variable, dataShape, isBivariate, setIsBivariate} : SecondProps) => {
+    const { variable2, zMeta, shareScale, setVariable2 } = useGlobalStore(useShallow(s => ({
+        variable2: s.variable2, zMeta: s.zMeta, shareScale: s.shareScale, setVariable2: s.setVariable2
     })))
     const [metadata, setMetadata] = useState<Record<string, any> | undefined>(undefined);
     const setShareScale = (newVal: boolean) => useGlobalStore.setState({ shareScale: newVal})

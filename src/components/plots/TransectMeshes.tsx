@@ -4,9 +4,10 @@ import { usePlotStore } from '@/stores/PlotStore'
 import { useGlobalStore } from '@/stores/GlobalStore'
 import { useShallow } from 'zustand/shallow'
 import { useCoordBounds } from '@/hooks/useCoordBounds'
-import { useAxisIndices } from '@/hooks'
+import { useAxisIndices, useValueScales } from '@/hooks'
+import { parseUVCoords } from '@/lib/helpers'
 
-function remapToXYZ(sphereUV: THREE.Vector2): THREE.Vector3 {
+function remapToXYZ(sphereUV: THREE.Vector2, radius = 1): THREE.Vector3 {
 	const u = -sphereUV.x;
 	const v = sphereUV.y;
 	const theta = u * Math.PI * 2;        // longitude, [0, 2π]
@@ -16,7 +17,7 @@ function remapToXYZ(sphereUV: THREE.Vector2): THREE.Vector3 {
 		Math.cos(phi) * Math.cos(theta),
 		Math.sin(phi),
 		Math.cos(phi) * Math.sin(theta)
-	);
+	).multiplyScalar(radius);
 }
 
 function uvToSphere(uv: THREE.Vector2, latBounds: number[], lonBounds: number[]): THREE.Vector2 {
@@ -35,36 +36,20 @@ function uvToSphere(uv: THREE.Vector2, latBounds: number[], lonBounds: number[])
 	return new THREE.Vector2(sphereU, sphereV);
 }
 
+function cellCenter(val: number, steps: number){
+	const idx = THREE.MathUtils.clamp(Math.floor(val * steps), 0, steps - 1); // Floor before centering, otherwise odd step counts are off by half a cell
+	return (idx + 0.5)/steps - 0.5;
+}
+
 function normalToPos(uv: THREE.Vector2, normal:THREE.Vector3, ratios:{depthRatio:number, aspectRatio:number}, steps:{xSteps:number, ySteps:number, zSteps:number}): THREE.Vector3{
-	let posZ, posY, posX: number;
 	const {xSteps,ySteps,zSteps} = steps;
 	const {aspectRatio, depthRatio} = ratios;
-	if (Math.abs(normal.z) == 1){
-		const flip = normal.z < 0;
-		let x = flip ? (1-uv.x)-0.5: (uv.x-0.5)
-		x = (Math.floor(x * xSteps ) + 0.5 )/xSteps;
-		posX = x*2;
-		const y = (Math.floor(uv.y * ySteps) + 0.5)/ySteps;
-		posY = (y-0.5)*2*aspectRatio;
-		posZ = 0;
-	} else if (Math.abs(normal.y) == 1){
-		const flip = normal.y > 0;
-		let y = flip ? (1-uv.y)-0.5: (uv.y-0.5)
-		y = (Math.floor(y * zSteps))/zSteps;
-		const x = (Math.floor(uv.x * xSteps)+0.5)/xSteps;
-		posX = (x-0.5)*2;
-		posY = 0;
-		posZ = y*Math.max(depthRatio,2);
-	} else {
-		const flip = normal.x > 0;
-		let x = flip ? (1-uv.x)-0.5: (uv.x-0.5)
-		x = (Math.round(x * zSteps))/zSteps;
-		posX = 0;
-		const y = (Math.round(uv.y * ySteps) + 0.5)/ySteps;
-		posY = (y-0.5)*2*aspectRatio;
-		posZ = x*Math.max(depthRatio,2);
-	}
-	return new THREE.Vector3(posX, posY, posZ)
+	const [z, y, x] = parseUVCoords({normal, uv}); // Same face handling as the data lookup. null is the axis the transect runs along
+	return new THREE.Vector3(
+		x === null ? 0 : cellCenter(x, xSteps)*2,
+		y === null ? 0 : cellCenter(y, ySteps)*2*aspectRatio,
+		z === null ? 0 : cellCenter(z, zSteps)*Math.max(depthRatio,2)
+	)
 }
 
 function normalToScale(normal:THREE.Vector3, ratios:{depthRatio:number, aspectRatio:number}, steps:{xSteps:number, ySteps:number, zSteps:number}){
@@ -89,20 +74,23 @@ function normalToScale(normal:THREE.Vector3, ratios:{depthRatio:number, aspectRa
 }
 
 export const SquareMeshes = () => {
-	const {timeSeries, dataShape, shape, flipY} = useGlobalStore(useShallow(s => s))
-	const {plotType} = usePlotStore(useShallow(s => s))
+	const {transects, dataShape, shape, flipY} = useGlobalStore(useShallow(s => ({
+		transects: s.transects, dataShape: s.dataShape, shape: s.shape, flipY: s.flipY
+	})))
+	const {plotType, animProg, displacement, offsetNegatives, cScale, cOffset} = usePlotStore(useShallow(s => ({
+		plotType: s.plotType, animProg: s.animProg, displacement: s.displacement, offsetNegatives: s.offsetNegatives, cScale: s.cScale, cOffset: s.cOffset
+	})))
 	const {lonBounds, latBounds} = useCoordBounds()
 	const {xIdx, yIdx} = useAxisIndices()
+	const valueScales = useValueScales()
 	const meshes: THREE.Mesh[] = useMemo(() =>{
 		const meshes = []
 		const xSteps = dataShape[xIdx];
 		const ySteps = dataShape[yIdx];
-		const normedXExtent = (lonBounds[1]-lonBounds[0])/360
-		const normedYExtent = (latBounds[1]-latBounds[0])/180
 		const isSphere = plotType == "sphere";
 		const aspect = shape.y/shape.x;
-		for (const [_tsID, tsObj] of Object.entries(timeSeries)){
-			const {normal, uv, color} = tsObj
+		for (const [transectID, transect] of Object.entries(transects)){
+			const {normal, uv, color} = transect
 			if (normal.z != 1) break; // It should never be, but just in case, flat versions only do time. Skip all of these.
 			// Flat markers are thin boxes so they stick out on both sides of the plot
 			const geometry = isSphere ? new THREE.PlaneGeometry(1, 1) : new THREE.BoxGeometry(1, 1, 0.002)
@@ -118,13 +106,14 @@ export const SquareMeshes = () => {
 			if (isSphere){
 				const thisUV = new THREE.Vector2(uvX, flipY ? 1 - uvY : uvY)
 				const sphereUV = uvToSphere(thisUV, latBounds, lonBounds)
-				const circum = 2*Math.PI;
-				const xScale = circum/xSteps * normedXExtent;
-				const yScale = circum/2/ySteps * normedYExtent;
+				const xScale = (lonBounds[1] - lonBounds[0]) / xSteps;
+				const yScale = Math.abs(latBounds[1] - latBounds[0]) / ySteps;
 				const xScaler = Math.cos((sphereUV.y - 0.5) * Math.PI);
 				position = remapToXYZ(sphereUV)	
 				// Rotate the plane where position is also normal vector
 				mesh.lookAt(position.x, position.y, position.z)
+				mesh.name = transectID
+				mesh.userData.normal = position.clone()
 				geometry.scale(xScale*xScaler, yScale, 1)
 			}
 			else{
@@ -138,7 +127,27 @@ export const SquareMeshes = () => {
 			meshes.push(mesh)
 		}
 		return meshes
-	}, [timeSeries, plotType, latBounds, lonBounds])
+	}, [transects, plotType, latBounds, lonBounds])
+
+	useEffect(() => {
+		if (plotType != "sphere") return
+		const {minVal, maxVal} = valueScales
+		const displaceZero = offsetNegatives ? 0 : -minVal / (maxVal - minVal)
+		meshes.forEach(mesh => {
+			const transect = transects[mesh.name]
+			if (!transect) return
+			const {data} = transect
+			const value = data[Math.floor(animProg * data.length)]
+			let radius = 1 // NaNs stay on the undisplaced sphere
+			if (Number.isFinite(value)) {
+				const normVal = (value - minVal) / (maxVal - minVal)
+				const strength = THREE.MathUtils.clamp(normVal * cScale + cOffset, 0, 0.995)
+				radius += (strength - displaceZero) * displacement
+			}
+			mesh.position.copy(mesh.userData.normal).multiplyScalar(radius)
+			mesh.scale.setScalar(Math.abs(radius)) 
+		})
+	}, [meshes, plotType, animProg, valueScales, displacement, offsetNegatives, cScale, cOffset])
 	useEffect(() => {
 		return () => {
 			meshes.forEach(mesh => {
@@ -156,7 +165,7 @@ export const SquareMeshes = () => {
 }
 
 export const ColumnMeshes = () => {
-	const {timeSeries, dataShape, remapTexture} = useGlobalStore(useShallow(s => s))
+	const {transects, dataShape, remapTexture} = useGlobalStore(useShallow(s => s))
 	const {plotType} = usePlotStore(useShallow(s => s))
 	const {xIdx, yIdx, zIdx} = useAxisIndices()
 	const meshes: THREE.Mesh[] = useMemo(()=>{
@@ -171,8 +180,8 @@ export const ColumnMeshes = () => {
 		const zSteps = dataShape[zIdx];
 		const aspectRatio = ySteps/xSteps; // This is not aspect ratio
 		const depthRatio = zSteps/originalXSteps;
-		for (const [_tsID, tsObj] of Object.entries(timeSeries)){
-			const {normal, uv, color} = tsObj
+		for (const [_transectID, transect] of Object.entries(transects)){
+			const {normal, uv, color} = transect
 			const position = normalToPos(uv, normal, {aspectRatio,depthRatio}, {xSteps, ySteps, zSteps})
 			const meshScale = normalToScale(normal, {aspectRatio, depthRatio}, {xSteps, ySteps, zSteps})
 			const thisColor = color.map((c: number) => Math.pow((c/255), 2.2)) // Gamma correct the color
@@ -185,7 +194,7 @@ export const ColumnMeshes = () => {
 		}
 		return meshes
 
-	},[timeSeries, plotType])
+	},[transects, plotType])
 	useEffect(() => {
 		return () => {
 			meshes.forEach(mesh => {

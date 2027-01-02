@@ -257,7 +257,7 @@ const Variables = () => {
     <>
       <Popover open={openVariables} onOpenChange={handleOpenChange}>
         <PopoverTrigger asChild>
-          <PanelButton icon={<TbVariable className="size-8" />} tooltip="Select variable" />
+          <PanelButton icon={<TbVariable className="size-8" />} tooltip="Select variable" disabled={initStore.length === 0} />
         </PopoverTrigger>
         <PopoverContent
           side={popoverSide}

@@ -437,7 +437,7 @@ function resetViz(){
         vTransferScale: 1,
         sphereResolution: 10,
         displacement: 0,
-        displaceFaces: true,
+        displaceFaces: false,
         fillValue: undefined,
         maskValue: 0,
         orientation: IDENTITY_ORIENTATION,

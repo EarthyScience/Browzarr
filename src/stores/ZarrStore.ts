@@ -9,6 +9,7 @@ type ZarrState = {
   compress: boolean,
   currentStore: any;
   reFetch: boolean;
+  pendingChunk: { direction: 'next' | 'prev', slice: [number, number], zIdx: number } | null; // Set while extending the z range of the current plot
   currentChunks: {x:number[], y:number[], z:number[]};
   arraySize: number,
   useNC: boolean, // This one is more static and so toggling switch doesn't break all other logic
@@ -55,6 +56,7 @@ export const useZarrStore = create<ZarrState>((set, get) => ({
   compress: false,
   currentStore: Promise.resolve(undefined),
   reFetch: false,
+  pendingChunk: null,
   currentChunks: {x:[], y:[], z:[]},
   arraySize: 0,
   useNC: false,
@@ -76,8 +78,8 @@ export const useZarrStore = create<ZarrState>((set, get) => ({
   setAxisMapping: (axisMapping) => set({ axisMapping }),
   setCompress: (compress) => set({ compress }),
   setCurrentStore: (currentStore) => set({ currentStore }),
-  setReFetch: (reFetch) => set({ reFetch }),
-  ReFetch: () => set({ reFetch: !get().reFetch }),
+  setReFetch: (reFetch) => set({ reFetch, pendingChunk: null }),
+  ReFetch: () => set({ reFetch: !get().reFetch, pendingChunk: null }),
   setCurrentChunks: (currentChunks) => set({ currentChunks }),
   setArraySize: (arraySize) => set({ arraySize }),
   setUseNC: (useNC) => set({ useNC }),

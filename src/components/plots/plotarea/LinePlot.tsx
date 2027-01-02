@@ -10,7 +10,8 @@ import { useShallow } from 'zustand/shallow'
 import PlotLineOptions from '@/components/layout/LinePlotArea/PlotLineOptions'
 import { IoCloseCircleSharp } from "react-icons/io5";
 import { FaThumbtack } from "react-icons/fa";
-import { useDimAxis } from '@/hooks'
+import { useAxisIndices, useDimAxis } from '@/hooks'
+import { Num2String } from '@/components/elements/colorbarUtils'
 
 interface pointInfo{
   pointID:[string, number],
@@ -20,15 +21,18 @@ interface pointInfo{
 }
 
 function PointInfo({pointID,pointLoc,showPointInfo, plotUnits}:pointInfo){
-  const {plotDim, axisDimNames, axisDimUnits, timeSeries} = useGlobalStore(
-    useShallow(s => s));
+  const {plotDim, axisDimNames, axisDimUnits, transects, scalingFactors} = useGlobalStore(useShallow(s => ({
+    plotDim: s.plotDim, axisDimNames: s.axisDimNames, axisDimUnits: s.axisDimUnits, transects: s.transects, scalingFactors: s.scalingFactors
+  })));
   const axisArrays = useDimAxis()
+  const {xIdx, yIdx, zIdx} = useAxisIndices();
+  const axisIdx = [zIdx, yIdx, xIdx][plotDim]
   const axisDimArrays = [axisArrays.zArray, axisArrays.yArray, axisArrays.xArray]
   let pointY = 0;
   let pointX = 0;
-  if (Object.entries(pointID).length > 0 && Object.entries(timeSeries).length > 0){
-    const [tsID, idx] = pointID;
-    pointY = timeSeries[tsID]['data'][idx];
+  if (Object.entries(pointID).length > 0 && Object.entries(transects).length > 0){
+    const [transectID, idx] = pointID;
+    pointY = transects[transectID]['data'][idx];
     pointX = axisDimArrays[plotDim][idx];
   }
   const [divX,divY] = pointLoc;
@@ -51,8 +55,8 @@ function PointInfo({pointID,pointLoc,showPointInfo, plotUnits}:pointInfo){
           top:`${divY}px`
         }}
       >
-        {`${pointY.toFixed(2)}${plotUnits??''}`}<br/>
-        {`${axisDimNames[plotDim]}: ${parseLoc(pointX,axisDimUnits[plotDim])}       
+        {`${Num2String(pointY * Math.pow(10, scalingFactors[0] ?? 0))}${plotUnits??''}`}<br/>
+        {`${axisDimNames[axisIdx]}: ${parseLoc(pointX,axisDimUnits[axisIdx])}       
         `}
       </div>}
     </>
@@ -60,7 +64,7 @@ function PointInfo({pointID,pointLoc,showPointInfo, plotUnits}:pointInfo){
 }
 
 function PointCoords({open, height} : {open:boolean, height:number}){
-  const {dimCoords, timeSeries, setDimCoords, setTimeSeries} = useGlobalStore(useShallow(s => s))
+  const {dimCoords, transects, setDimCoords, setTransects} = useGlobalStore(useShallow(s => s))
   const [moving,setMoving] = useState<boolean>(false)
   const initialMouse = useRef<number[]>([0,Math.round(window.innerHeight*0.255)])
   const initialDiv = useRef<number[]>([0,Math.round(window.innerHeight*0.255)])
@@ -69,8 +73,8 @@ function PointCoords({open, height} : {open:boolean, height:number}){
   function RemoveLine (keyID : string){
     const { [keyID]: _coord, ...rest } = dimCoords;
     setDimCoords(rest);
-    const { [keyID]: _ts, ...tsRest } = timeSeries;
-    setTimeSeries(tsRest);
+    const { [keyID]: _removed, ...remainingTransects } = transects;
+    setTransects(remainingTransects);
   };
 
   function handleDown(e: any){
@@ -123,7 +127,7 @@ function PointCoords({open, height} : {open:boolean, height:number}){
         <div className='plot-coords'
         key={val}   
         style={{
-          background: `rgb(${timeSeries[val]['color']})`,
+          background: `rgb(${transects[val]['color']})`,
           justifyContent:'space-between'
         }}
       >
@@ -153,7 +157,7 @@ export function PlotArea() {
   const [pointLoc, setPointLoc] = useState<number[]>([0,0])
   const [showPointInfo,setShowPointInfo] = useState<boolean>(false)
   const [height, setHeight] = useState<number>(Math.round(window.innerHeight-(window.innerHeight*0.25)))
-  const {metadata, timeSeries} = useGlobalStore(useShallow(s => s))
+  const {metadata, transects} = useGlobalStore(useShallow(s => s))
   const plotUnits = (metadata as any)?.units 
   const [open, setOpen] = useState(true);
   const [pinned, setPinned] = useState<boolean>(false);
@@ -227,7 +231,7 @@ export function PlotArea() {
     if (!open) {
       setOpen(true)
     }
-  }, [timeSeries])
+  }, [transects])
 
 
   useEffect(() => {

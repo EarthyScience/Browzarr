@@ -152,7 +152,11 @@ export function parseUVCoords({normal,uv}:{normal:THREE.Vector3,uv:THREE.Vector2
   }
 }
 
-export function getUnitAxis(vec: THREE.Vector3) { //Takes the normal of a cube interaction to figure out which axis to move along within the data for the timeseries
+export function uvToIndex(val: number, length: number){
+  return Math.min(Math.floor(val * length), length - 1)
+}
+
+export function getUnitAxis(vec: THREE.Vector3) { //Takes the normal of a cube interaction to figure out which axis to move along within the data for the transect
   if (Math.abs(vec.x) === 1) return 2;
   if (Math.abs(vec.y) === 1) return 1;
   if (Math.abs(vec.z) === 1) return 0;
@@ -166,7 +170,7 @@ export function linspace(start: number, stop: number, num: number): number[] {
     return Array.from({ length: num }, (_, i) => start + step * i);
   }
 
-interface TimeSeriesInfo{
+interface TransectInfo{
   uv:THREE.Vector2,
   normal:THREE.Vector3
 }
@@ -176,7 +180,7 @@ interface arrayInfo{
   stride:number[]
 }
 
-export function GetTimeSeries({uv, normal}: TimeSeriesInfo){
+export function GetTransect({uv, normal}: TransectInfo){
     const {analysisMode, analysisArray} = useAnalysisStore.getState()
     const coords = parseUVCoords({normal, uv});
     const mapDim = coords.indexOf(null); // the dimension the series runs along
@@ -224,21 +228,19 @@ function globalIndex(shape: number[], indices: number[]){
 	return i * d1 * d2 + j * d2 + k;
 }
 
-export function getCRSTimeSeries(array: Uint8Array | Float16Array, TimeSeriesInfo:TimeSeriesInfo, shape: number[], CRSStrip: [number, number][]){
+export function getCRSTransect(array: Uint8Array | Float16Array, TransectInfo:TransectInfo, shape: number[], CRSStrip: [number, number][]){
 	// This function only ever triggers along non-z normals. 
-	const {uv,normal} = TimeSeriesInfo;
-	const ts = [];
-	let iFac = (Math.abs(normal.x) > 0) ? uv.x : uv.y;
-	if (normal.x < 0 || normal.y < 0) iFac = 1-iFac;
-	const i = Math.floor(shape[0]*iFac);
+	const transect = [];
+	const zFac = parseUVCoords(TransectInfo)[0];
+	const i = Math.floor(shape[0]*zFac!);
 	for (const thisUV of CRSStrip){
-		if (thisUV[0] < 0) {ts.push(NaN); continue;}
+		if (thisUV[0] < 0) {transect.push(NaN); continue;}
 		const j = Math.floor(thisUV[1] * shape[1]);
 		const k =  Math.floor(thisUV[0] * shape[2]);
 		const gIdx = globalIndex(shape, [i, j, k]);
-		ts.push(array[gIdx]);
+		transect.push(array[gIdx]);
 	}
-	return ts;
+	return transect;
 }
 
 function DecompressArray(compressed : Uint8Array){
@@ -291,14 +293,14 @@ export function GetCurrentArray(overrideStore?: string, overrideVariable?: strin
   }
 }
 
-export function getCacheBase(overrideStore?: string, overrideVariable?: string, overrideMapping?: { x: number, y: number, z: number }){
-	const { variable, idx4D, initStore } = useGlobalStore.getState()
-	const { ndSlices, axisMapping: storeMapping } = useZarrStore.getState()
+export function getCacheBase(overrideStore?: string, overrideVariable?: string, overrideMapping?: { x: number, y: number, z: number }, overrideSlices?: [number, number][]){
+	const { variable, initStore } = useGlobalStore.getState()
+	const { ndSlices: storeSlices, axisMapping: storeMapping } = useZarrStore.getState()
 	const axisMapping = overrideMapping ?? storeMapping
-	const scalarIndices = (ndSlices ?? []).flatMap((slice, dim) => typeof slice === "number" ? [`${dim}:${slice}`] : [])
+	const plottedDims = Object.values(axisMapping)
+	const collapsedPositions = (overrideSlices ?? storeSlices ?? []).flatMap((slice, dim) => plottedDims.includes(dim) ? [] : [`${dim}:${[slice].flat()[0]}`])
 	const mapping = `x${axisMapping.x}y${axisMapping.y}z${axisMapping.z}`
-	const time = idx4D !== undefined && idx4D !== null ? `time${idx4D}` : ""
-	return [overrideStore ?? initStore, overrideVariable ?? variable, ...scalarIndices, mapping, time].filter(part => part !== "").join("_")
+	return [overrideStore ?? initStore, overrideVariable ?? variable, ...collapsedPositions, mapping].join("_")
 }
 
 export function GetZChunk(zElement: number){

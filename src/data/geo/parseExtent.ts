@@ -39,7 +39,8 @@ export const parseExtent = async () => {
 			lonExtent: [-180, 180], latExtent: [-90, 90],
 			lonResolution: 1, latResolution: 1,
 			originalExtent: [-180, 180, -90, 90],
-			is360Deg: false
+			is360Deg: false,
+			showBorders:false
 		})
 		useGlobalStore.setState({ borderCompatible: false })
 		return
@@ -89,13 +90,12 @@ export const parseExtent = async () => {
 		lonResolution:xRes,
 		latResolution:yRes,
 		originalExtent:[xMin, xMax, yExtent[0], yExtent[1]],
-		is360Deg
+		is360Deg,
+		showBorders: borderCompatible
 	})
 	useGlobalStore.setState({
 		borderCompatible
 	})
-
-
 	return
 }
 

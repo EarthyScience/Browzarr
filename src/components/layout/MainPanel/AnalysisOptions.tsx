@@ -49,30 +49,34 @@ const webGPUError = <div className="m-0 p-5 font-sans flex-column justify-center
     </div>
   </div>
 
-// Used for 2D CUMSUM to align the axis to the reduced plots axis
-const newToOrig = (origIdx:number, reducedIdx: number | null) => reducedIdx ? 
-	origIdx < reducedIdx ? origIdx : origIdx - 1
-	: origIdx
+// The shaders number axes z=0, y=1, x=2. 2D data has no z, so its first remaining dimension is 1
+const flatShaderAxis = (dim: number, reducedDim: number | null) => 
+	(reducedDim !== null && dim > reducedDim ? dim - 1 : dim) + 1
 
 const AnalysisOptions = () => {
-	const {plotOn, variable, variables, dimNames, activeIndices, initStore, isFlat, setTimeSeries, setValueScales, setScalingFactors} = useGlobalStore(useShallow(s => ({
+	const {plotOn, variable, variables, dimNames, activeIndices, initStore, isFlat, setTransects, setValueScales, setScalingFactors} = useGlobalStore(useShallow(s => ({
 		plotOn: s.plotOn, variable: s.variable, variables: s.variables, dimNames: s.dimNames, 
-		activeIndices: s.activeIndices, initStore: s.initStore, isFlat: s.isFlat, setTimeSeries: s.setTimeSeries, setValueScales: s.setValueScales, setScalingFactors: s.setScalingFactors})));
+		activeIndices: s.activeIndices, initStore: s.initStore, isFlat: s.isFlat, setTransects: s.setTransects, setValueScales: s.setValueScales, setScalingFactors: s.setScalingFactors})));
 	const previousStore = useRef<string>(initStore)
 	const [incompatible, setIncompatible] = useState(false); 
-	const [operation, setOperation] = useState<string | undefined>(undefined)
+	const [selectedOperation, setOperation] = useState<string | undefined>(undefined)
 	const [showError, setShowError] = useState<boolean>(false);
 	const [kernelOp, setKernelOp] = useState<string | undefined>(undefined)
 	const [kernelSize, setKernelSize] = useState(3);
 	const [kernelDepth, setKernelDepth] = useState(3);
-	const [newDim, setNewDim] = useState(0)
+	const [selectedDim, setNewDim] = useState(0)
 	const [reverse, setReverse] = useState(false);
 	const {useTwo, 
 		variable2, analysisMode, valueScalesOrig, analysisDim, originalScalingFactor,
 		setAxis, setUseTwo,	setVariable2, setAnalysisMode,
-		setAnalysisStore, setAnalysisDim, setAnalysisInfo
+		setAnalysisDim, setAnalysisInfo
 	} = useAnalysisStore(useShallow(s => s));
 	const reFetch = useZarrStore(s => s.reFetch)
+	// Fall back to the first valid option when the selected one isn't available for the current data
+	const invalidReduction = isFlat && selectedOperation && !['CUMSUM3D', 'Convolution'].includes(selectedOperation)
+	const operation = invalidReduction ? 'Convolution' : selectedOperation
+	const validDims = activeIndices.map((_, idx) => idx).filter(idx => idx !== analysisDim)
+	const newDim = validDims.includes(selectedDim) ? selectedDim : (validDims[0] ?? 0)
 	
 	useEffect(() => {
 		const checkWebGPU = async () => {
@@ -95,7 +99,6 @@ const AnalysisOptions = () => {
 	useEffect(()=>{ // When data is downloaded (indicated by changes in refetch) The newly plotted and any future variables are compatible until initStore changes. 
 		setIncompatible(false);
 		previousStore.current = initStore
-		setAnalysisStore(initStore)
 	},[reFetch])
 	useEffect(()=>{
 		setKernelDepth(isFlat ? 1 : 3)
@@ -155,7 +158,7 @@ const AnalysisOptions = () => {
 						variant='ghost'
 						className='pl-4 ml-4'
 						onClick={()=>{
-							useAnalysisStore.setState({ analysisMode: false, analysisDim: null }); 
+							useAnalysisStore.setState({ analysisMode: false, analysisDim: null, valueScalesOrig: null }); 
 							setScalingFactors([originalScalingFactor?? 0]); 
 							if(valueScalesOrig){setValueScales([valueScalesOrig])
 						}}}
@@ -202,14 +205,14 @@ const AnalysisOptions = () => {
 					</SelectTrigger>
 					<SelectContent>
 						{/* DIM Reduction */}
-						<SelectGroup>
+						{!isFlat && <SelectGroup>
 						<SelectLabel>Dimension Reduction</SelectLabel>
 						{multiVarOps.map((op, idx) => (
 							<SelectItem key={idx} value={op.trim()}>
 							{op}
 							</SelectItem>
 						))}
-						</SelectGroup>
+						</SelectGroup>}
 						{/* THREE DIM */}
 						<SelectGroup>
 						<SelectLabel>Three Dimensional</SelectLabel>
@@ -330,16 +333,16 @@ const AnalysisOptions = () => {
                 }
                 variant='pink'
                 onClick={() => {
-                  setAxis((operation == 'CUMSUM3D') ? newToOrig(newDim, analysisDim) : newDim)
+                  setAxis(newDim)
                   setAnalysisDim(analysisDim?? 
 					(['CUMSUM3D', 'Convolution'].includes(operation as string)
 						? null 
 						: newDim))
-                  setTimeSeries({});
+                  setTransects({});
 				  setAnalysisInfo({
 					operation,
 					kernelOp,
-					axis: newDim,
+					axis: isFlat ? flatShaderAxis(newDim, analysisDim) : newDim,
 					reverse,
 					kernelShape:{
 						size: kernelSize,

@@ -4,9 +4,11 @@ import { GetArray } from "@/data/zarr/GetArray";
 import { ArrayMinMax, GetCurrentArray, calculateStrides } from "@/lib/helpers";
 import { DataProcess } from "./webGPU";
 import { CreateTexture } from "./textures";
+import { resetProjection } from "./textures/ProjectionTexture";
 import { usePlotStore } from "@/stores/PlotStore";
 import { getValueScales } from "@/hooks";
-
+import { createTextureData } from "@/workers/tasks/createTextureData";
+import * as u from '@/gpu/tsl/utils/uniforms'
 export async function Analysis(){
 	const { strides, dataShape, plotOn, scalingFactors, setIsFlat, setStatus, setMainTextures, setValueScales, setScalingFactors } = useGlobalStore.getState()
     const { useTwo, variable2, analysisInfo, valueScalesOrig, analysisStore, analysisMode, analysisArray, analysisShape,
@@ -16,6 +18,10 @@ export async function Analysis(){
     if (!analysisInfo) return;
     const {operation, kernelOp, kernelShape, reverse, axis} = analysisInfo;
 	if (!plotOn || !operation) return;
+	// Reducing 2D data would give a 1D result, which can't be plotted
+	const isReduction = !['Convolution', 'CUMSUM3D'].includes(operation);
+	const inputShape = analysisMode ? analysisShape : dataShape;
+	if (isReduction && inputShape.filter(size => size !== 1).length < 3) return;
 	setStatus("Computing...");
 	// --- Fetch second variable if needed --- //
 	let var2Data: ArrayBufferView | undefined;
@@ -65,25 +71,29 @@ export async function Analysis(){
         ({ minVal, maxVal } = valueScales);
     }
     setValueScales([{ minVal, maxVal }]);
-    const textureData = new Uint8Array(newArray.length)
-    const range = (maxVal - minVal) || 1
-    for (let i = 0; i < newArray.length; i++){
-        const normed = (newArray[i] - minVal) / range;
-        if (isNaN(normed)){
-            textureData[i] = 255;
-        } else {
-            textureData[i] = normed * 254;
-        }
-    };
-    const newTexture = CreateTexture(thisShape, textureData)
+    const range = (maxVal - minVal) || 1 
+
+    const { useF16Textures } = useGlobalStore.getState()
+    const { textureData } = createTextureData({
+        array: newArray,
+        valueScales: { minVal, maxVal: minVal + range },
+        useF16: useF16Textures
+    })
+    const newTexture = CreateTexture(thisShape, textureData, useF16Textures)
     // --- Final state updates --- //
     setAnalysisArray(newArray);
     if (newTexture){
+        u.setMapTextures(newTexture);
         setMainTextures(newTexture);
     }
     const newFlat = thisShape.length == 2
     setIsFlat(newFlat);
     setAnalysisMode(true);
     setPlotType(newFlat ? 'flat' : 'volume' );
+    if (useAnalysisStore.getState().analysisDim) { // Reduced over y or x, so no longer a map
+        const { isReprojected } = useGlobalStore.getState()
+        resetProjection()
+        useGlobalStore.setState({ isReprojected }) // Remembered for when the analysis is reset
+    }
     setStatus(null);
 }

@@ -65,8 +65,9 @@ function urlPath(url: string): string {
 
 // Resolves true once the store's variables are available, false if loading failed
 export async function initializeStore(): Promise<boolean> {
-	const {initStore} = useGlobalStore.getState()
+	const {initStore, setStatus} = useGlobalStore.getState()
 	const {useNC, ReFetch, setCurrentStore} = useZarrStore.getState()
+	if (initStore.length === 0) return false;
 	// ---- Handle Code Inputs ---- //
 	if (initStore.startsWith("local:")) {
 		const path = initStore.replace('local:', '');  
@@ -81,7 +82,7 @@ export async function initializeStore(): Promise<boolean> {
 			.then(blob => loadNetCDF(new File([blob], filename)))
 			.then(ok => { if (ok) ReFetch(); return ok; })
 			.catch(e => {
-				useGlobalStore.getState().setStatus(`Failed to load: ${e instanceof Error ? e.message : String(e)}`);
+				setStatus(`Failed to load: ${e instanceof Error ? e.message : String(e)}`);
 				return false;
 			});
 		} else {

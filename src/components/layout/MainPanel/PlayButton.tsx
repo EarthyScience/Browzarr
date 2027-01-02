@@ -1,5 +1,6 @@
 "use client";
-import { useCacheStore } from '@/stores/CacheStore';
+import { reserveCache, setZRange } from '@/data/zarr/setZRange';
+import { useAnalysisStore } from '@/stores/AnalysisStore';
 import { useGlobalStore } from '@/stores/GlobalStore';
 import { usePlotStore } from '@/stores/PlotStore';
 import { useZarrStore } from '@/stores/ZarrStore';
@@ -12,6 +13,7 @@ import { coarsenFlatArray, parseLoc } from '@/lib/helpers';
 import { Button, Slider, Card, CardContent } from "@/components/ui";
 import { RiCloseLargeLine } from "react-icons/ri";
 import { useAxisIndices } from '@/hooks';
+import { Loader2 } from 'lucide-react';
 import { PanelButton } from './PanelButton';
 
 const frameRates = [1, 2, 4, 6, 8, 12, 16, 24, 36, 48, 54, 60, 80, 120]
@@ -97,8 +99,8 @@ const PlayInterFace = ({visible, setKeepOpen, setShowSelf}:{visible : boolean, s
   const {axisDimArrays, dimUnits, zMeta, variable} = useGlobalStore(useShallow(s => ({
     axisDimArrays: s.axisDimArrays, dimUnits: s.dimUnits, zMeta: s.zMeta, variable: s.variable
   })))
-  const {reFetch, setZSlice, ReFetch} = useZarrStore(useShallow(s => ({
-    reFetch: s.reFetch, setZSlice: s.setZSlice, ReFetch: s.ReFetch
+  const {reFetch, pendingChunk} = useZarrStore(useShallow(s => ({
+    reFetch: s.reFetch, pendingChunk: s.pendingChunk
   })))
 
   const intervalRef = useRef<NodeJS.Timeout | null>(null)
@@ -120,24 +122,33 @@ const PlayInterFace = ({visible, setKeepOpen, setShowSelf}:{visible : boolean, s
   }, [zArray, zSlice, zLength, coarsen, kernel.kernelDepth])
 
   // CHUNK INFO
-  const [chunkTimeLength, chunkDivWidth, chunkSize] = useMemo(()=>{
-    const meta = (zMeta as {name : string, chunks:number[], chunkSize:number}[])?.find(e => e.name === variable)
+  const [chunkTimeLength, chunkDivWidth] = useMemo(()=>{
+    const meta = (zMeta as {name : string, chunks:number[]}[])?.find(e => e.name === variable)
     if(meta && meta.chunks) {
       const chunkTimeSize = meta.chunks[zIdx] ?? meta.chunks[meta.chunks.length - 3]
       const tempWidth = (chunkTimeSize / zLength) * 100
-      const chunkSize = meta.chunkSize
-      return [chunkTimeSize, tempWidth, chunkSize]
+      return [chunkTimeSize, tempWidth]
     }
-    return [0,0, 1]
+    return [0,0]
   }, [zMeta, variable, zLength, zIdx])
   
-  function AdjustCacheSize(){
-    const {maxSize, setMaxSize, cache} = useCacheStore.getState()
-    const currentSize = cache.totalSize
-    if ((currentSize+chunkSize) > maxSize ){
-      setMaxSize(maxSize + chunkSize)
+    function grabChunk(direction: 'next' | 'prev') {
+        if (!useGlobalStore.getState().mainTextures || !chunkTimeLength) return
+        const [start, stop] = zSlice
+        const end = stop ?? zLength
+        const slice: [number, number] = direction === 'next'
+            ? [start, Math.min(end + chunkTimeLength, zLength)]
+            : [Math.max(start - chunkTimeLength, 0), end]
+        setKeepOpen(true)
+        reserveCache(slice)
+        if (useAnalysisStore.getState().analysisMode) { // The plot shows a result, not the data being extended. Do a full reload
+            setZRange(zIdx, slice)
+            useZarrStore.getState().ReFetch()
+            return
+        }
+        useZarrStore.setState(s => ({ pendingChunk: { direction, slice, zIdx }, reFetch: !s.reFetch }))
     }
-  }
+
   // ANIMATION LOOP
   useEffect(() => {
     if (!zArraySlice?.length) return
@@ -176,7 +187,7 @@ const PlayInterFace = ({visible, setKeepOpen, setShowSelf}:{visible : boolean, s
   // RESET ON FETCH
   useEffect(()=>{
     setAnimate(false)
-    setAnimProg(0)
+    if (!pendingChunk) setAnimProg(0)
   },[reFetch])
 
   if(!visible) return null
@@ -200,15 +211,12 @@ const PlayInterFace = ({visible, setKeepOpen, setShowSelf}:{visible : boolean, s
             variant='secondary'
             size='sm'
             className={`cursor-pointer ${zSlice[0] === 0 ? "invisible" : null}`}
-            onClick={() => {
-              setZSlice([Math.max(zSlice[0] - chunkTimeLength, 0), zSlice[1]])
-              setKeepOpen(true)
-              AdjustCacheSize()
-              ReFetch()
-            }}
+            disabled={!!pendingChunk}
+            onClick={() => grabChunk('prev')}
             onPointerOver={() => setShowPrevChunk(true)}
             onPointerLeave={() => setShowPrevChunk(false)}
           >
+            {pendingChunk?.direction === 'prev' && <Loader2 className="size-4 animate-spin" aria-label="Loading chunk" />}
             Grab Prev Chunk
           </Button>
 
@@ -217,16 +225,12 @@ const PlayInterFace = ({visible, setKeepOpen, setShowSelf}:{visible : boolean, s
             variant='secondary'
             size='sm'
             className={`cursor-pointer ${!zSlice[1] || zSlice[1] === zLength? "invisible" : null}`}
-            onClick={() => {
-              if (zSlice[1] === null) return
-              setZSlice([zSlice[0], Math.min(zSlice[1] + chunkTimeLength, zLength)])
-              setKeepOpen(true)
-              AdjustCacheSize()
-              ReFetch()
-            }}
+            disabled={!!pendingChunk}
+            onClick={() => grabChunk('next')}
             onPointerOver={() => setShowNextChunk(true)}
             onPointerLeave={() => setShowNextChunk(false)}
           >
+            {pendingChunk?.direction === 'next' && <Loader2 className="size-4 animate-spin" aria-label="Loading chunk" />}
             Grab Next Chunk
           </Button>
         </div>

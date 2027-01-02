@@ -6,6 +6,7 @@ import { useGlobalStore } from '@/stores/GlobalStore';
 import { useShallow } from 'zustand/shallow'
 import { useDimAxis, useValueScales } from '@/hooks'
 import { CanvasText } from '../utils/CanvasText'
+import { Num2String } from '@/components/elements/colorbarUtils'
 
 interface FixedTicksProps {
   colorTicks?: string;
@@ -50,17 +51,17 @@ export function FixedTicks({
   const { camera, size } = useThree()
   // Single snapshot of the camera; anything that moves/zooms it re-renders the grid
   const [cam, setCam] = useState({ x: camera.position.x, y: camera.position.y, zoom: camera.zoom })
-  const {dimCoords, plotDim} = useGlobalStore(useShallow(s => ({
-    dimCoords: s.dimCoords, plotDim: s.plotDim
+  const {dimCoords, plotDim, scalingFactors} = useGlobalStore(useShallow(s => ({
+    dimCoords: s.dimCoords, plotDim: s.plotDim, scalingFactors: s.scalingFactors
   })))
   const valueScales = useValueScales();
   const {xArray, yArray, zArray} = useDimAxis()
   const xDimArray = [zArray, yArray, xArray][plotDim]
   const xTickCount = 10;
   const yTickCount = 8;
-
   const xDimSize = xDimArray.length;
   const yDimSize = (valueScales.maxVal-valueScales.minVal)
+  const yFactor = Math.pow(10, scalingFactors[0] ?? 0) // Data is stored divided by this
   //Converts BigInt to DateTime
 
   const textArray = useMemo(()=>{
@@ -153,7 +154,7 @@ export function FixedTicks({
                     anchorX="right"
                     anchorY="middle"
                   >
-                    {(valueScales.minVal+(normY*yDimSize)).toFixed(1)}
+                    {Num2String((valueScales.minVal+(normY*yDimSize)) * yFactor)}
                   </CanvasText>
                 </group>
               </Fragment>

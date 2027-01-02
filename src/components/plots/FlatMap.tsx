@@ -5,7 +5,7 @@ import { usePlotStore } from '@/stores/PlotStore';
 import { evaluateColorMap } from '@/gpu/textures';
 import { useAxisIndices, useDimAxis } from '@/hooks';
 import { uniformUpdater } from '@/gpu/tsl/utils/uniformUpdater';
-import { GetCurrentArray, GetCurrentSlice, GetTimeSeries, GetZChunk, parseUVCoords } from '@/lib/helpers';
+import { GetCurrentArray, GetCurrentSlice, GetTransect, GetZChunk, parseUVCoords, uvToIndex } from '@/lib/helpers';
 import { ThreeEvent } from '@react-three/fiber';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three/webgpu';
@@ -15,19 +15,20 @@ import { createFlatMapMaterial } from '@/gpu/tsl/flatMap';
 import { InfoViewer } from '@/components/elements/InfoViewer';
 import { SquareMeshes } from './TransectMeshes';
 import { getFlatScale } from './utils/flatScale';
+import * as u from '@/gpu/tsl/utils/uniforms'
 const FlatMap = () => {
     // ---- Imports ---- //
     const {flipY, dimNames, dimUnits, isFlat, variable2,
       dataShape, remapTexture, shape, 
-      bivariate, setPlotDim,updateDimCoords, updateTimeSeries, transferFunc} = useGlobalStore(useShallow(s => ({
+      bivariate, setPlotDim,updateDimCoords, updateTransects, transferFunc} = useGlobalStore(useShallow(s => ({
         flipY:s.flipY, dimNames:s.dimNames, dimUnits:s.dimUnits, 
         isFlat:s.isFlat, dataShape:s.dataShape, bivariate: s.bivariate,
         remapTexture:s.remapTexture, shape:s.shape, variable2: s.variable2,
         setPlotDim:s.setPlotDim, updateDimCoords:s.updateDimCoords, 
-        updateTimeSeries:s.updateTimeSeries, transferFunc: s.transferFunc
+        updateTransects:s.updateTransects, transferFunc: s.transferFunc
       })))
-    const {animProg, selectTS, colorScale, interpPixels, getColorIdx, incrementColorIdx} = usePlotStore(useShallow(s => ({
-        animProg:s.animProg, selectTS:s.selectTS, colorScale: s.colorScale, interpPixels: s.interpPixels,
+    const {animProg, selectTransect, colorScale, interpPixels, getColorIdx, incrementColorIdx} = usePlotStore(useShallow(s => ({
+        animProg:s.animProg, selectTransect:s.selectTransect, colorScale: s.colorScale, interpPixels: s.interpPixels,
         getColorIdx:s.getColorIdx, incrementColorIdx:s.incrementColorIdx
       })))
     const {analysisDim:axis, analysisMode, analysisArray} = useAnalysisStore(useShallow(s => s))
@@ -95,34 +96,33 @@ const FlatMap = () => {
 			: Math.floor(pointerUV.y * yArray.length)
 		coords.current = rotateMap ? [yArray[yId], xArray[xId]] : [xArray[xId], yArray[yId]]
     }, [sampleArrays, remapTexture, dataShape, xArray, yArray, zArray, analysisMode, transferFunc, isFlat, animProg, rotateMap, zElement, zStart])
-    // ----- TIMESERIES ----- //
-    function HandleTimeSeries(event: THREE.Intersection){
+    // ----- TRANSECTS ----- //
+    function HandleTransect(event: THREE.Intersection){
 		const uv = event.uv;
 		if (!uv) return;
-		const tsUV = flipY ? new THREE.Vector2(uv.x, 1-uv.y) : uv
+		const transectUV = flipY ? new THREE.Vector2(uv.x, 1-uv.y) : uv // Only for labels and markers. The mesh is mirrored with flipY, so uv already matches the data
 		const normal = new THREE.Vector3(0,0,1)
 		let sampleUV = uv
 		if (remapTexture){
-			const [thisUV, isValid] = sampleCRS(remapTexture, tsUV.x, tsUV.y) // Weird double flippiing of UVs with flipY. Has something to do with how projected data is done.
+			const [thisUV, isValid] = sampleCRS(remapTexture, uv.x, uv.y)
 			if (!isValid) return;
-			if (flipY) thisUV.y = 1-thisUV.y
 			sampleUV = thisUV
 		}
 		setPlotDim(0) //I think this 2 is only if there are 3-dims. Need to rework the logic
-		const [first, second] = parseUVCoords({normal, uv:tsUV}).flatMap((val, idx) => val
-			? [{ name: dimNames[idx], loc: dimSlices[idx][Math.round(val*dimSlices[idx].length)] ?? 0, units: dimUnits[idx] }]
+		const [first, second] = parseUVCoords({normal, uv:transectUV}).flatMap((val, idx) => val
+			? [{ name: dimNames[idx], loc: dimSlices[idx][uvToIndex(val, dimSlices[idx].length)] ?? 0, units: dimUnits[idx] }]
 			: [])
-		const tsID = `${first?.loc}_${second?.loc}`
-		updateTimeSeries({ [tsID]: { color: evaluateColorMap(getColorIdx() / 10, 'Paired'), data: GetTimeSeries({uv: sampleUV, normal}), normal, uv: tsUV } })
+		const transectID = `${first?.loc}_${second?.loc}`
+		updateTransects({ [transectID]: { color: evaluateColorMap(getColorIdx() / 10, 'Paired'), data: GetTransect({uv: sampleUV, normal}), normal, uv: transectUV } })
 		incrementColorIdx();
-		updateDimCoords({ [tsID]: { first, second, plot: { units: dimUnits[0] } } })
+		updateDimCoords({ [transectID]: { first, second, plot: { units: dimUnits[0] } } })
     }
     // ----- SHADER MATERIAL ----- //
     uniformUpdater();
-    const shaderMaterial = useMemo(() => createFlatMapMaterial(), [colorScale, interpPixels]) ;
+    const shaderMaterial = useMemo(() => createFlatMapMaterial(), [colorScale, interpPixels, u.map]) ;
     useEffect(()=>{
       // This is duplicated. Probably shoud just move it to Plot.tsx
-      useGlobalStore.setState({timeSeries:{}, dimCoords:{}})
+      useGlobalStore.setState({transects:{}, dimCoords:{}})
     },[remapTexture])
     // --- CLEANUP --- //
     useEffect(()=>()=>{ shaderMaterial.dispose() },[shaderMaterial])
@@ -144,7 +144,7 @@ const FlatMap = () => {
       onPointerEnter={()=>{setShowInfo(true) }}
       onPointerLeave={()=>{setShowInfo(false) }}
       onPointerMove={handleMove}
-      onClick={selectTS && HandleTimeSeries}
+      onClick={selectTransect && HandleTransect}
     />
     </>
   )

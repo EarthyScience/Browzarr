@@ -54,8 +54,8 @@ export const InfoViewer = ({
     show: boolean;
     dimfo?: DisplayDim;
 }) => {
-    const {variable, variable2, units, bivariate, valueScales} = useGlobalStore(useShallow(s => ({
-        variable:s.variable, variable2:s.variable2, units:s.units, bivariate:s.bivariate, valueScales:s.valueScales
+    const {variable, variable2, units, bivariate, valueScales, scalingFactors} = useGlobalStore(useShallow(s => ({
+        variable:s.variable, variable2:s.variable2, units:s.units, bivariate:s.bivariate, valueScales:s.valueScales, scalingFactors:s.scalingFactors
     })))
     const {cScale, cOffset} = usePlotStore(useShallow(s => ({cScale:s.cScale, cOffset:s.cOffset})))
     const colors = useColormapStore(s => s)
@@ -86,7 +86,7 @@ export const InfoViewer = ({
                                     ? getBivariateColor(val, valueScales[idx], idx, colors)
                                     : getColor(val, valueScales[idx], cScale, cOffset, colors.colormap.source.data.data as Uint8Array),
                             }}/>}
-                            {formatValue(val)}
+                            {formatValue(val * Math.pow(10, scalingFactors[idx] ?? 0))}
                             <span className='analysis-overlay__units'>{units[idx]}</span>
                         </div>
                     </div>

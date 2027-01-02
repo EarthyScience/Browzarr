@@ -21,6 +21,18 @@ function selectionShape(selection: Selection): number[] {
 
 //---- Zarr Fetch ----//
 
+export function parseFillValue(attr: unknown): number | undefined {
+    const value = Array.isArray(attr) ? attr[0] : attr;
+    if (typeof value === 'number') return value;
+    if (typeof value !== 'string') return undefined;
+    if (/^[A-Za-z0-9+/]{11}=$/.test(value)) {
+        const bytes = Uint8Array.from(atob(value), c => c.charCodeAt(0));
+        return new DataView(bytes.buffer).getFloat64(0, true);
+    }
+    const parsed = Number(value);
+    return value === 'NaN' || !Number.isNaN(parsed) ? parsed : undefined;
+}
+
 async function fetchWithRetry<T>(
     operation: () => Promise<T>, 
     context: string, 
@@ -55,11 +67,9 @@ export function zarrFetcher() {
             if (!outVar.is("number") && !outVar.is("bigint")) {
                 throw new Error(`Unsupported data type: ${outVar.dtype}`);
             }
-            const symbols = Object.getOwnPropertySymbols(outVar);
-            const contextSymbol = symbols.find(s => s.toString().includes("zarrita.context"));
-            const fillValue = contextSymbol && !Number.isNaN((outVar as any)[contextSymbol]?.fill_value)
-                ? (outVar as any)[contextSymbol].fill_value
-                : NaN;
+            // A fill_value of 0 is usually just the Zarr default. Masking it would hide valid zeros, so only _FillValue can do that
+            const zarrFill = Number(outVar.fillValue) || NaN;
+            const fillValue = parseFillValue(outVar.attrs?._FillValue) ?? zarrFill;
             return {
                 shape: outVar.shape,
                 chunkShape: GetSize(outVar)[2],

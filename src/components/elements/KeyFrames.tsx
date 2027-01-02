@@ -25,7 +25,7 @@ import { IoMdArrowDropright } from "react-icons/io";
 import { KeyFrameMarker } from './KeyFrameMarker';
 import KeyFrameTracks from './KeyFrameTracks';
 const NON_VISUAL_KEYS = new Set<string>([
-    "plotType", "selectTS", "animate", "resetAnim", "animProg", "resetCamera",
+    "plotType", "selectTransect", "animate", "resetAnim", "animProg", "resetCamera",
     "originalExtent", "lonResolution", "latResolution", "colorIdx",
     "maxTextureSize", "max3DTextureSize", "zSlice", "ySlice", "xSlice",
     "fillValue", "coarsen", "kernel", "is360Deg", "maskTexture", "borderTexture",

@@ -10,12 +10,14 @@ import { NCFetcher, Selection, zarrFetcher } from "./dataFetchers";
 type Range = [number, number];
 
 export async function GetArray(varOveride?: string) {
-    const { idx4D, variable, setProgress, setStrides, setStatus } = useGlobalStore.getState();
-    const { compress, ndSlices, axisMapping, coarsen, kernelSize, kernelDepth, useNC, setCurrentChunks, setArraySize } = useZarrStore.getState();
+    const { variable, setProgress, setStrides, setStatus } = useGlobalStore.getState();
+    const { pendingChunk, compress, ndSlices, axisMapping, coarsen, kernelSize, kernelDepth, useNC, setCurrentChunks, setArraySize } = useZarrStore.getState();
     const { cache } = useCacheStore.getState();
     const fetcher = useNC ? NCFetcher() : zarrFetcher();
     const targetVariable = (varOveride ?? variable) as string;
     const { shape, chunkShape, fillValue, dtype } = await fetcher.getMetadata(targetVariable);
+    const superseded = () => pendingChunk && useZarrStore.getState().pendingChunk !== pendingChunk;
+    if (superseded()) throw new Error("Chunk request superseded");
     const rank = shape.length;
     const pool = getPool();
 
@@ -35,10 +37,13 @@ export async function GetArray(varOveride?: string) {
     const kernels = coarsen ? [hasZ ? kernelDepth : 1, kernelSize, kernelSize] : [1, 1, 1];
     // ndSlices is in datashape order; a null end means "to the end"
     const slices = dims.map((d, i): Range => (d >= 0 ? [ndSlices[d]?.[0] ?? 0, ndSlices[d]?.[1] ?? extents[i]] : [0, 1]));
+    if (pendingChunk && hasZ) slices[0] = pendingChunk.slice;
     const [zSlice, ySlice, xSlice] = slices;
     // Carry slices to stores so we know what to slice from the axisDimarrays
-    usePlotStore.setState({ xSlice, ySlice, zSlice });
-    useZarrStore.setState({ xSlice, ySlice, zSlice });
+    if (!pendingChunk) { 
+        usePlotStore.setState({ xSlice, ySlice, zSlice });
+        useZarrStore.setState({ xSlice, ySlice, zSlice });
+    }
 
     const sizes = slices.map(([lo, hi], i) => Math.floor((hi - lo) / kernels[i]));
     const outputShape = hasZ ? sizes : sizes.slice(1);
@@ -63,7 +68,7 @@ export async function GetArray(varOveride?: string) {
         const s = ndSlices?.[i] as Range | number | undefined;
         if (dims.includes(i)) return [0, shape[i]];
         if (Array.isArray(s)) return [s[0], s[1] ?? shape[i]];
-        return s ?? (rank >= 4 && i === 0 ? idx4D ?? 0 : 0);
+        return s ?? 0;
     });
     // Scalar dims are collapsed by the fetch, so a dim's index in the raw shape
     // is the number of range dims before it
@@ -78,6 +83,7 @@ export async function GetArray(varOveride?: string) {
     let done = 0;
     const chunkScalingFactors: Record<string, number | undefined> = {};
     const jobs: Promise<void>[] = [];
+    const reused: string[] = [];
     const minVals: number[] = []; const maxVals: number[] = [];
     try {
         for (let z = zChunks[0]; z < zChunks[1]; z++) {
@@ -111,7 +117,7 @@ export async function GetArray(varOveride?: string) {
                         cached.kernel.kernelDepth === kernel.kernelDepth &&
                         cached.origin.every((v: number, i: number) => v === origin[i]) &&
                         binCounts.slice(-cached.shape.length).every((n, i) => n === cached.shape[i])) {
-                        cache.set(cacheName, { ...cached, sliceStart });
+                        reused.push(cacheName);
                         chunkScalingFactors[chunkID] = cached.scaling;
                         if(Number.isFinite(cached.range.min)) minVals.push(cached.range.min)
                         if(Number.isFinite(cached.range.max)) maxVals.push(cached.range.max)
@@ -121,10 +127,12 @@ export async function GetArray(varOveride?: string) {
                     const selection = [...baseSelection];
                     dims.forEach((d, i) => { if (d >= 0) selection[d] = fetchRange[i]; });
                     const raw = await fetcher.fetchChunk(targetVariable, selection);
+                    if (superseded()) throw new Error("Chunk request superseded");
                     jobs.push(pool.dispatch('processChunk',
                         { raw, coarsen, compress, hasZ, kernelInfo, indices, scalingFactor: undefined, fillValue },
                         [raw.data.buffer]
                     ).then(({ chunkF16, thisShape, chunkStride, newScalingFactor, range }) => {
+                        if (superseded()) return;
                         chunkScalingFactors[chunkID] = newScalingFactor;
                         if(Number.isFinite(range.min)) minVals.push(range.min)
                         if(Number.isFinite(range.max)) maxVals.push(range.max)
@@ -143,8 +151,13 @@ export async function GetArray(varOveride?: string) {
             }
         }
         await Promise.all(jobs);
+        // Only move reused chunks once everything loaded, so a failed request leaves the current plot's chunks intact
+        for (const name of reused) {
+            const chunk = cache.get(name);
+            if (chunk) cache.set(name, { ...chunk, sliceStart });
+        }
     } finally {
-        setProgress(undefined);
+        if (!superseded()) setProgress(undefined);
     }
 
     // --- CHUNK SCALING --- //

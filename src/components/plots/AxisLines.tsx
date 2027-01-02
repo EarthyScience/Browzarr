@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { createContext, useContext, useEffect, useMemo, useState } from 'react'
 import * as THREE from 'three/webgpu'
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineSegments2 } from 'three/addons/lines/webgpu/LineSegments2.js';
@@ -48,6 +48,14 @@ type AxisProps = AxisData & {
     flip?: boolean;         // Horizontal: drawn right to left. Vertical: labels sit on the left
 } & Pick<ThreeElements['group'], 'position' | 'rotation'>
 
+type AxisText = Record<string, string | undefined> // Edited titles by dimension name
+
+/** Lets the flat and cube axes share edited titles */
+const AxisTextContext = createContext<{
+    axisText: AxisText
+    setAxisText: React.Dispatch<React.SetStateAction<AxisText>>
+}>({ axisText: {}, setAxisText: () => {} })
+
 const setCursor = (cursor: string) => { document.body.style.cursor = cursor }
 
 const TextButton = (props: React.ComponentProps<typeof CanvasText>) => (
@@ -60,11 +68,14 @@ const TextButton = (props: React.ComponentProps<typeof CanvasText>) => (
 
 /** Text that can be edited by typing once startEditing is called. Enter or any pointer press ends the edit */
 const useEditableText = (initial: string) => {
-    const [text, setText] = useState(initial)
+    const { axisText, setAxisText } = useContext(AxisTextContext)
     const [editing, setEditing] = useState(false)
+    const text = axisText[initial] ?? initial
 
     useEffect(() => {
         if (!editing) return
+        const setText = (update: (x: string) => string) =>
+            setAxisText(prev => ({ ...prev, [initial]: update(prev[initial] ?? initial) }))
         const stopEditing = () => {
             setEditing(false)
             setText(x => x.trim() ? x : initial) // An empty title could not be clicked again
@@ -86,7 +97,7 @@ const useEditableText = (initial: string) => {
             window.removeEventListener('keydown', onKeyDown, true)
             window.removeEventListener('pointerdown', stopEditing, true)
         }
-    }, [editing, initial])
+    }, [editing, initial, setAxisText])
 
     return { text, isEditing: editing, displayText: editing ? `${text}|` : text, startEditing: () => setEditing(true) }
 }
@@ -298,7 +309,9 @@ const FlatAxis = () => {
     )
 }
 
-export const AxisLines = () => {
+export const AxisLines = ({ show }: { show: boolean }) => {
+    const [axisText, setAxisText] = useState<AxisText>({}) // Kept here so titles survive plot switches and refetches
+    const axisTextContext = useMemo(() => ({ axisText, setAxisText }), [axisText])
     const isFlat = useGlobalStore(s => s.isFlat)
     const plotType = usePlotStore(s => s.plotType)
     const hideAxis = useImageExportStore(s => s.hideAxis)
@@ -306,8 +319,10 @@ export const AxisLines = () => {
     const useFlat = isFlat || plotType == 'flat'
     const visible = !hideAxis && (useFlat ? plotType == 'flat' : plotType != 'sphere')
     return (
-        <group visible={visible}>
-            {useFlat ? <FlatAxis /> : <CubeAxis />}
-        </group>
+        <AxisTextContext.Provider value={axisTextContext}>
+            <group visible={visible}>
+                {show && (useFlat ? <FlatAxis /> : <CubeAxis />)}
+            </group>
+        </AxisTextContext.Provider>
     )
 }

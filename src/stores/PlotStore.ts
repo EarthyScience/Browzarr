@@ -13,7 +13,7 @@ type PlotState ={
   yRange: number[];
   zRange: number[];
   quality: number;
-  selectTS: boolean;
+  selectTransect: boolean;
   animate: boolean;
   resetAnim: boolean;
   animProg: number;
@@ -73,6 +73,7 @@ type PlotState ={
   worldColor: string; // Ambient light
   cameraAsSun: boolean;
   showSunHelper: boolean;
+  plottedStore: string | undefined; // initStore of the last plotted dataset
 
   setQuality: (quality: number) => void;
   setTimeScale: (timeScale : number) =>void;
@@ -84,7 +85,7 @@ type PlotState ={
   setScalePoints: (scalePoints: boolean) => void;
   setScaleIntensity: (scaleIntensity: number) => void;
   setPlotType: (plotType: string) => void;
-  setSelectTS: (selectTS: boolean) => void;
+  setSelectTransect: (selectTransect: boolean) => void;
   setAnimate: (animate: boolean) => void;
   setResetAnim: (resetAnim: boolean) => void;
   setAnimProg: (animProg: number) => void; 
@@ -136,7 +137,7 @@ export const usePlotStore = create<PlotState>((set, get) => ({
   xRange: [-1, 1],
   yRange: [-1, 1],
   zRange: [-1, 1],
-  selectTS: false,
+  selectTransect: false,
   animate: false,
   resetAnim: false,
   animProg: 0,
@@ -196,6 +197,7 @@ export const usePlotStore = create<PlotState>((set, get) => ({
   worldColor: "#595959",
   cameraAsSun: false,
   showSunHelper: false,
+  plottedStore: undefined,
 
   setVTransferRange: (vTransferRange) => set({ vTransferRange }),
   setVTransferScale: (vTransferScale) => set({ vTransferScale }),
@@ -209,7 +211,7 @@ export const usePlotStore = create<PlotState>((set, get) => ({
   setScalePoints: (scalePoints) => set({ scalePoints }),
   setScaleIntensity: (scaleIntensity) => set({ scaleIntensity }),
   setPlotType: (plotType) => set({ plotType }),
-  setSelectTS: (selectTS) => set({ selectTS }),
+  setSelectTransect: (selectTransect) => set({ selectTransect }),
   setAnimate: (animate) => set({ animate }),
   setResetAnim: (resetAnim) => set({ resetAnim }),
   setAnimProg: (animProg) => set({ animProg }),
