@@ -4,6 +4,7 @@ import { GetArray } from "@/data/zarr/GetArray";
 import { ArrayMinMax, GetCurrentArray, calculateStrides } from "@/lib/helpers";
 import { DataProcess } from "./webGPU";
 import { CreateTexture } from "./textures";
+import { resetProjection } from "./textures/ProjectionTexture";
 import { usePlotStore } from "@/stores/PlotStore";
 import { getValueScales } from "@/hooks";
 import { createTextureData } from "@/workers/tasks/createTextureData";
@@ -89,5 +90,10 @@ export async function Analysis(){
     setIsFlat(newFlat);
     setAnalysisMode(true);
     setPlotType(newFlat ? 'flat' : 'volume' );
+    if (useAnalysisStore.getState().analysisDim) { // Reduced over y or x, so no longer a map
+        const { isReprojected } = useGlobalStore.getState()
+        resetProjection()
+        useGlobalStore.setState({ isReprojected }) // Remembered for when the analysis is reset
+    }
     setStatus(null);
 }

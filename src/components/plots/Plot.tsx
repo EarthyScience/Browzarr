@@ -14,7 +14,7 @@ import { overLayTunnel } from '@/components/elements/InfoViewer';
 import { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import ExportCanvas from '@/components/elements/ExportCanvas';
 import { useDataFetcher } from '@/hooks/useDataFetcher';
-import { syncProjection } from '@/gpu/textures/ProjectionTexture';
+import { reproject, syncProjection } from '@/gpu/textures/ProjectionTexture';
 import * as u from '@/gpu/tsl/utils/uniforms'
 const TransectNotice = () =>{
   const selectTransect = usePlotStore(s => s.selectTransect)
@@ -181,6 +181,8 @@ const Plot = () => {
   useEffect(()=>{ // Reset texture after analysis mode
     if(!analysisMode && show){
       createDataTexture();
+      const {isReprojected, remapTexture} = useGlobalStore.getState()
+      if (isReprojected && !remapTexture) reproject();
     }
   },[analysisMode])
   const prevUniqueRep = useRef(false);

@@ -1,5 +1,6 @@
 import { useGlobalStore } from '@/stores/GlobalStore';
 import { usePlotStore } from '@/stores/PlotStore';
+import { useAnalysisStore } from '@/stores/AnalysisStore';
 import { ArrayMinMax, linspace } from '@/lib/helpers';
 import { useErrorStore } from '@/stores/ErrorStore';
 import * as THREE from 'three';
@@ -68,6 +69,8 @@ export function syncProjection(wasUnique: boolean, show: boolean){
     const {plotType} = usePlotStore.getState()
     const {isReprojected, remapTexture} = useGlobalStore.getState()
     const isUnique = ['sphere','point-cloud'].includes(plotType)
+    const {analysisMode, analysisDim} = useAnalysisStore.getState()
+    if (analysisMode && analysisDim) return isUnique; // Not a map
     const needsUpdate = isUnique || wasUnique
     if (needsUpdate && isReprojected) reproject();
     else if (needsUpdate && remapTexture) resetProjection(); 
