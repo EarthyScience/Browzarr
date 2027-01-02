@@ -57,6 +57,7 @@ type PlotState ={
   borderTexture: THREE.Texture | undefined;
   useBorderTexture: boolean;
   borderWidth:number;
+  cropBorders: boolean; // Hide border lines beyond the plot bounds
   maskValue: number;
   cameraPosition: THREE.Vector3;
   camera: THREE.Camera | undefined;
@@ -182,6 +183,7 @@ export const usePlotStore = create<PlotState>((set, get) => ({
   useBorderTexture: false,
   maskValue: 0, // This value is for which feature to mask. Not what value to mask out. 
   borderWidth: 0.05,
+  cropBorders: true,
   cameraPosition: new THREE.Vector3(0, 0, 5),
   camera: undefined,
   nativeCRS: undefined,

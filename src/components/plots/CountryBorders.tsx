@@ -17,6 +17,11 @@ function toSegments(coords: [number, number][], toXYZ: (lon:number, lat:number)=
     let prevLon: number | null = null;
     for (const [lon, lat] of coords) {
         const newPos = toXYZ(lon, lat)
+        if (!Number.isFinite(newPos.x) || !Number.isFinite(newPos.y)) { // Outside the projection's domain
+            segments.push([]);
+            prevLon = null;
+            continue;
+        }
         const newLon = newPos.x
         if (prevLon !== null && Math.abs(newLon - prevLon) > span) {
             segments.push([]); // jump detected -> start new line
@@ -64,16 +69,16 @@ function Spherize([lon, lat] : [number, number]){
 function wrapLon(lon: number, bounds: [number, number], bypass?:boolean) {
     if (bypass) return lon;
     const span = 360;
-    if (span <= 0) return lon;
-    return ((lon - bounds[0]) % span + span) % span + bounds[0];
+    const start = (bounds[0] + bounds[1]) / 2 - span / 2; // Centered on the plot so uncropped borders extend both ways
+    return ((lon - start) % span + span) % span + start;
 }
 
 function Borders({features}:{features: any}){
     const { plotType, destCRS } = usePlotStore(useShallow(s => ({
         plotType:s.plotType, destCRS:s.destCRS
     })))
-    const {axisDimArrays, remapTexture } = useGlobalStore(useShallow(s => ({
-        axisDimArrays:s.axisDimArrays, remapTexture:s.remapTexture
+    const {axisDimArrays, remapTexture, remapBorders } = useGlobalStore(useShallow(s => ({
+        axisDimArrays:s.axisDimArrays, remapTexture:s.remapTexture, remapBorders:s.remapBorders
     })))
     const {xArray, yArray} = useDimAxis()
     const [xBounds, yBounds] = useMemo(()=>{ 
@@ -102,12 +107,16 @@ function Borders({features}:{features: any}){
 		}
 	},[destCRS])
 
+    // A seam jump spans the whole globe, which is wider than the plot for regional data
+    const isLonLat = !spherize && !remapTexture && !remapBorders
+    const seamSpan = isLonLat ? 360 / Math.abs(xBounds[1] - xBounds[0]) : 1
+
     const lineShaderMat = useMemo(() => createBorderMaterial(), [])
     const lineGeometries:THREE.BufferGeometry<THREE.NormalBufferAttributes, THREE.BufferGeometryEventMap>[] = useMemo(() => {
     	return features.flatMap((feature: any, i: number) => {
 			const lines: THREE.BufferGeometry<THREE.NormalBufferAttributes, THREE.BufferGeometryEventMap>[] = [];
 			if (feature.geometry.type === 'LineString') {
-				const segments = toSegments(feature.geometry.coordinates, toXYZ);
+				const segments = toSegments(feature.geometry.coordinates, toXYZ, seamSpan);
                 segments.forEach(points => {
                     const positions = new Float32Array(points.length * 3);
                     points.forEach((p, i) => positions.set([p.x, p.y, p.z], i * 3));
@@ -119,7 +128,7 @@ function Borders({features}:{features: any}){
 				const islands = feature.geometry.coordinates;
 				islands.forEach((island: number[][][], idx: number) => {
 					island.forEach((ring) => {
-						const segments = toSegments(ring as [number, number][], toXYZ);
+						const segments = toSegments(ring as [number, number][], toXYZ, seamSpan);
                         segments.forEach(points => {
                             const positions = new Float32Array(points.length * 3);
                             points.forEach((p, i) => positions.set([p.x, p.y, p.z], i * 3));
@@ -137,7 +146,7 @@ function Borders({features}:{features: any}){
 					: feature.geometry.coordinates;
 				polygons.forEach((polygon: number[][][]) => {
 					polygon.forEach((ring: number[][]) => {
-                        const segments = toSegments(ring as [number, number][], toXYZ);
+                        const segments = toSegments(ring as [number, number][], toXYZ, seamSpan);
                         segments.forEach(points => {
                             const positions = new Float32Array(points.length * 3);
                             points.forEach((p, i) => positions.set([p.x, p.y, p.z], i * 3));
@@ -150,7 +159,7 @@ function Borders({features}:{features: any}){
         }
         return lines;
     });
-    }, [features, spherize, xBounds, remapTexture, yBounds]);
+    }, [features, spherize, xBounds, remapTexture, remapBorders, yBounds]);
 
     const lines = useMemo(() => {
         const results: any[] = []
