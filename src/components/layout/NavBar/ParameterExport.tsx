@@ -82,6 +82,7 @@ const plotValues = [
     'useBorderTexture',
     'maskValue',
     'borderWidth',
+    'cropBorders',
     'cameraPosition',
     'is360Deg',
     'useLighting',

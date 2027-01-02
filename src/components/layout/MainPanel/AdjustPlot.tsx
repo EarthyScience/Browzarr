@@ -332,10 +332,11 @@ const SpatialExtent = () => {
 }
 
 const GlobalOptions = () => {
-    const {valueRange, showBorders, borderWidth, borderColor, nanColor, nanTransparency, plotType, interpPixels, useBorderTexture, cScale, cOffset,
+    const {valueRange, showBorders, borderWidth, cropBorders, borderColor, nanColor, nanTransparency, plotType, interpPixels, useBorderTexture, cScale, cOffset,
         setValueRange, setShowBorders, setBorderColor, setNanColor, setNanTransparency, setInterpPixels} = usePlotStore(useShallow(s => s))
     const {analysisMode, analysisDim:axis} = useAnalysisStore(useShallow(s => s))
     const borderCompatible = useGlobalStore(s => s.borderCompatible)
+    const irregularGrid = useGlobalStore(s => Boolean(s.remapBorders) && !s.remapTexture)
     const isPC = plotType == 'point-cloud'
     const valueScales = useValueScales()
     // Slider labels match the colorbar's newMin/newMax, recovered from cScale/cOffset
@@ -406,6 +407,16 @@ const GlobalOptions = () => {
                             min={0.01} max={0.4} step={0.01}
                             value={borderWidth}
                             onChange={v => usePlotStore.setState({borderWidth: v})}
+                        />
+                    </Hider>
+                    <Hider show={!useBorderTexture && plotType !== 'sphere'}>
+                        <SwitchField
+                            id='crop-borders'
+                            label='Crop to plot'
+                            help={irregularGrid ? 'Borders can only be drawn within the data on irregular grids' : undefined}
+                            checked={cropBorders || irregularGrid}
+                            onChange={v => usePlotStore.setState({cropBorders: v})}
+                            disabled={irregularGrid}
                         />
                     </Hider>
                     <ColorField label='Border color' defaultValue={borderColor} onChange={handleColorChange(setBorderColor)} />

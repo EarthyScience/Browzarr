@@ -12,11 +12,11 @@ import { sunVector } from '@/lib/sunVector'
 
 export function uniformUpdater(){
     const {cScale, cOffset, nanTransparency, nanColor, fillValue, maskValue, valueRange,
-        useBorderTexture, borderColor, borderWidth, is360Deg, showBorders, interpPixels, colorScale,
+        useBorderTexture, borderColor, borderWidth, cropBorders, is360Deg, showBorders, interpPixels, colorScale,
         xRange, yRange, zRange, quality, displacement, offsetNegatives, scalePoints,
         pointSize, scaleIntensity, timeScale, plotType, useLighting, useShadows, sunAzimuth, sunElevation, sunStrength, worldColor, cameraAsSun, sphereResolution} = usePlotStore(useShallow(s => ({
             cScale: s.cScale, cOffset: s.cOffset, nanTransparency: s.nanTransparency, nanColor: s.nanColor, fillValue: s.fillValue, maskValue: s.maskValue, valueRange: s.valueRange,
-            useBorderTexture: s.useBorderTexture, borderColor: s.borderColor, borderWidth: s.borderWidth, is360Deg: s.is360Deg, showBorders: s.showBorders, interpPixels: s.interpPixels, colorScale: s.colorScale,
+            useBorderTexture: s.useBorderTexture, borderColor: s.borderColor, borderWidth: s.borderWidth, cropBorders: s.cropBorders, is360Deg: s.is360Deg, showBorders: s.showBorders, interpPixels: s.interpPixels, colorScale: s.colorScale,
             xRange: s.xRange, yRange: s.yRange, zRange: s.zRange, quality: s.quality, displacement: s.displacement, offsetNegatives: s.offsetNegatives, scalePoints: s.scalePoints,
             pointSize: s.pointSize, scaleIntensity: s.scaleIntensity, timeScale: s.timeScale, plotType: s.plotType,
             useLighting: s.useLighting, useShadows: s.useShadows, sunAzimuth: s.sunAzimuth, sunElevation: s.sunElevation, sunStrength: s.sunStrength, worldColor: s.worldColor, cameraAsSun: s.cameraAsSun,
@@ -69,10 +69,12 @@ export function uniformUpdater(){
     },[remapBorders])
     // --- BORDERS --- //
     useEffect(()=>{
-        u.trim.value = plotType != 'sphere'
+        const irregular = Boolean(remapBorders) && !remapTexture // Borders have no valid position outside an irregular grid
+        u.trim.value = plotType != 'sphere' && (cropBorders || irregular)
         // Point cloud vertBounds are raw yRange [-1,1]; volume/flat vertBounds are scaled by aspect (shape.y = 2*aspect)
         u.borderYScale.value = plotType == 'point-cloud' ? 2 : shape.y
-    },[plotType, shape])
+        invalidate();
+    },[plotType, shape, cropBorders, remapBorders, remapTexture])
     // --- GENERAL --- //
     useEffect(()=>{
         u.cOffset.value = cOffset;
